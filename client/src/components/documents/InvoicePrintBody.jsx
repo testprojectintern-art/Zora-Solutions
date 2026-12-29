@@ -182,73 +182,94 @@ export default function InvoicePrintBody({
       </div>
 
       {/* ── Client & Invoice Details ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '24px', pageBreakInside: 'avoid' }}>
-        <div style={{ padding: '14px 18px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}` }}>
-          <p style={{ margin: '0 0 6px', fontSize: '8pt', fontWeight: 800, color: CLR.accent, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', marginBottom: '18px', pageBreakInside: 'avoid' }}>
+        <div style={{ padding: '12px 16px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}` }}>
+          <p style={{ margin: '0 0 6px', fontSize: '7.5pt', fontWeight: 800, color: CLR.accent, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Billed To
           </p>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: '11pt', color: CLR.dark }}>{inv.client?.name || 'Valued Client'}</p>
-          {inv.client?.companyName && <p style={{ margin: '3px 0 0', fontSize: '9.5pt', color: CLR.mid, fontWeight: 500 }}>{inv.client.companyName}</p>}
-          {inv.client?.email && <p style={{ margin: '3px 0 0', fontSize: '9pt', color: CLR.light }}>{inv.client.email}</p>}
-          {inv.client?.phone && <p style={{ margin: '3px 0 0', fontSize: '9pt', color: CLR.light }}>{inv.client.phone}</p>}
+          <p style={{ margin: 0, fontWeight: 700, fontSize: '10.5pt', color: CLR.dark }}>{inv.client?.name || 'Valued Client'}</p>
+          {inv.client?.companyName && <p style={{ margin: '3px 0 0', fontSize: '9pt', color: CLR.mid, fontWeight: 500 }}>{inv.client.companyName}</p>}
+          {inv.client?.email && <p style={{ margin: '3px 0 0', fontSize: '8.5pt', color: CLR.light }}>{inv.client.email}</p>}
+          {inv.client?.phone && <p style={{ margin: '2px 0 0', fontSize: '8.5pt', color: CLR.light }}>{inv.client.phone}</p>}
         </div>
 
-        <div style={{ padding: '14px 18px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}`, textAlign: 'right' }}>
-          <p style={{ margin: '0 0 6px', fontSize: '8pt', fontWeight: 800, color: CLR.accent, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <div style={{ padding: '12px 16px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}` }}>
+          <p style={{ margin: '0 0 6px', fontSize: '7.5pt', fontWeight: 800, color: CLR.accent, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Payment &amp; Account Details
           </p>
-          {inv.paymentMethod && (
-            <p style={{ margin: 0, fontSize: '9pt', color: CLR.mid }}>
-              <span style={{ color: CLR.muted }}>Method:</span> {inv.paymentMethod === 'custom' ? inv.paymentMethodCustom : PAYMENT_LABELS[inv.paymentMethod] || inv.paymentMethod}
-            </p>
-          )}
-          {bank && (
-            <p style={{ margin: '3px 0 0', fontSize: '9.5pt', fontWeight: 600, color: CLR.dark }}>
-              <span style={{ color: CLR.muted, fontWeight: 500 }}>Bank:</span> {bank}
-            </p>
-          )}
-          {(inv.bankBranch || inv.bankAccount?.branchName) && (
-            <p style={{ margin: '2px 0 0', fontSize: '9pt', color: CLR.light }}>
-              <span style={{ color: CLR.muted }}>Branch:</span> {inv.bankBranch || inv.bankAccount?.branchName}
-            </p>
-          )}
-          {inv.serviceType && (
-            <p style={{ margin: '3px 0 0', fontSize: '9pt', color: CLR.light }}>
-              <span style={{ color: CLR.muted }}>Service:</span> {inv.serviceType}
-            </p>
-          )}
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '8.5pt' }}>
+            <tbody>
+              {inv.invoiceNo && (
+                <tr>
+                  <td style={{ padding: '1.5px 0', color: CLR.light, width: '90px' }}>Invoice No:</td>
+                  <td style={{ padding: '1.5px 0', color: CLR.dark, fontWeight: 600, textAlign: 'right' }}>{inv.invoiceNo}</td>
+                </tr>
+              )}
+              {inv.serviceType && (
+                <tr>
+                  <td style={{ padding: '1.5px 0', color: CLR.light }}>Service:</td>
+                  <td style={{ padding: '1.5px 0', color: CLR.mid, fontWeight: 500, textAlign: 'right' }}>{inv.serviceType}</td>
+                </tr>
+              )}
+              {inv.paymentMethod && (
+                <tr>
+                  <td style={{ padding: '1.5px 0', color: CLR.light }}>Method:</td>
+                  <td style={{ padding: '1.5px 0', color: CLR.mid, fontWeight: 500, textAlign: 'right' }}>
+                    {inv.paymentMethod === 'custom' ? inv.paymentMethodCustom : PAYMENT_LABELS[inv.paymentMethod] || inv.paymentMethod}
+                  </td>
+                </tr>
+              )}
+              {bank && (
+                <tr>
+                  <td style={{ padding: '1.5px 0', color: CLR.light }}>Bank:</td>
+                  <td style={{ padding: '1.5px 0', color: CLR.dark, fontWeight: 600, textAlign: 'right' }}>{bank}</td>
+                </tr>
+              )}
+              {(inv.bankBranch || inv.bankAccount?.branchName) && (
+                <tr>
+                  <td style={{ padding: '1.5px 0', color: CLR.light }}>Branch:</td>
+                  <td style={{ padding: '1.5px 0', color: CLR.mid, textAlign: 'right' }}>{inv.bankBranch || inv.bankAccount?.branchName}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
       {/* ── Items Table ── */}
-      <table className="doc-table" style={{ width: '100%', borderCollapse: 'collapse', margin: '0 0 18px', fontSize: '9pt' }}>
-        <thead>
-          <tr>
-            <th style={{ ...thStyle, textAlign: 'center', width: '32px', borderTopLeftRadius: '6px' }}>#</th>
-            <th style={{ ...thStyle, textAlign: 'left' }}>Item Description</th>
-            <th style={{ ...thStyle, textAlign: 'center', width: '48px', whiteSpace: 'nowrap' }}>Qty</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '118px', whiteSpace: 'nowrap' }}>Unit Price</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '56px', whiteSpace: 'nowrap' }}>Disc.</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '124px', borderTopRightRadius: '6px', whiteSpace: 'nowrap' }}>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(inv.items || []).map((item, i) => (
-            <tr key={i} style={{ background: i % 2 === 1 ? '#fafbfc' : '#ffffff' }}>
-              <td style={{ ...tdStyle, textAlign: 'center', color: CLR.muted, fontWeight: 600 }}>{i + 1}</td>
-              <td style={{ ...tdStyle, fontWeight: 500, color: CLR.dark }}>{item.description}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', color: CLR.mid, whiteSpace: 'nowrap' }}>{item.quantity}</td>
-              <td style={{ ...tdStyle, textAlign: 'right', color: CLR.mid, whiteSpace: 'nowrap' }}>{formatMoney(item.unitPrice || 0, currency)}</td>
-              <td style={{ ...tdStyle, textAlign: 'right', color: item.discount > 0 ? '#b91c1c' : CLR.muted, whiteSpace: 'nowrap' }}>
-                {item.discount > 0 ? `${item.discount}%` : '—'}
-              </td>
-              <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: CLR.dark, whiteSpace: 'nowrap' }}>
-                {formatMoney(item.total || 0, currency)}
-              </td>
+      <div style={{ border: `1px solid ${CLR.border}`, borderRadius: '8px', overflow: 'hidden', margin: '0 0 18px' }}>
+        <table className="doc-table" style={{ width: '100%', borderCollapse: 'collapse', margin: 0, fontSize: '9pt' }}>
+          <thead style={{ background: '#0f172a' }}>
+            <tr style={{ background: '#0f172a' }}>
+              <th style={{ ...thStyle, textAlign: 'center', width: '36px' }}>#</th>
+              <th style={{ ...thStyle, textAlign: 'left' }}>Item Description</th>
+              <th style={{ ...thStyle, textAlign: 'center', width: '48px', whiteSpace: 'nowrap' }}>Qty</th>
+              <th style={{ ...thStyle, textAlign: 'right', width: '120px', whiteSpace: 'nowrap' }}>Unit Price</th>
+              <th style={{ ...thStyle, textAlign: 'right', width: '56px', whiteSpace: 'nowrap' }}>Disc.</th>
+              <th style={{ ...thStyle, textAlign: 'right', width: '126px', whiteSpace: 'nowrap' }}>Total</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(inv.items || []).map((item, i, arr) => {
+              const cellStyle = i === arr.length - 1 ? { ...tdStyle, borderBottom: 'none' } : tdStyle
+              return (
+                <tr key={i} style={{ background: i % 2 === 1 ? '#f8fafc' : '#ffffff' }}>
+                  <td style={{ ...cellStyle, textAlign: 'center', color: CLR.muted, fontWeight: 600 }}>{i + 1}</td>
+                  <td style={{ ...cellStyle, fontWeight: 500, color: CLR.dark }}>{item.description}</td>
+                  <td style={{ ...cellStyle, textAlign: 'center', color: CLR.mid, whiteSpace: 'nowrap' }}>{item.quantity}</td>
+                  <td style={{ ...cellStyle, textAlign: 'right', color: CLR.mid, whiteSpace: 'nowrap' }}>{formatMoney(item.unitPrice || 0, currency)}</td>
+                  <td style={{ ...cellStyle, textAlign: 'right', color: item.discount > 0 ? '#b91c1c' : CLR.muted, whiteSpace: 'nowrap' }}>
+                    {item.discount > 0 ? `${item.discount}%` : '—'}
+                  </td>
+                  <td style={{ ...cellStyle, textAlign: 'right', fontWeight: 700, color: CLR.dark, whiteSpace: 'nowrap' }}>
+                    {formatMoney(item.total || 0, currency)}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {/* ── Side-by-side Payment History / Notes + Totals Summary ── */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', marginBottom: '16px' }}>

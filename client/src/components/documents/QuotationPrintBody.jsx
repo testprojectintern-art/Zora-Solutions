@@ -11,7 +11,7 @@ const PAYMENT_LABELS = {
   custom: 'Custom',
 }
 
-const FONT = "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif"
+const FONT = "Arial, 'Helvetica Neue', Helvetica, sans-serif"
 const CLR = {
   dark: '#0f172a',
   navy: '#032d60',
@@ -203,34 +203,39 @@ export default function QuotationPrintBody({
       </div>
 
       {/* ── Line Items Table ── */}
-      <table className="doc-table" style={{ width: '100%', borderCollapse: 'collapse', margin: '0 0 20px', fontSize: '9.5pt' }}>
-        <thead style={{ display: 'table-header-group' }}>
-          <tr>
-            <th style={{ ...thStyle, textAlign: 'center', width: '36px', borderTopLeftRadius: '6px' }}>#</th>
-            <th style={{ ...thStyle, textAlign: 'left' }}>Item Description</th>
-            <th style={{ ...thStyle, textAlign: 'center', width: '60px' }}>Qty</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '110px' }}>Unit Price</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '80px' }}>Disc.</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '120px', borderTopRightRadius: '6px' }}>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(q.items || []).map((item, i) => (
-            <tr key={i} style={{ background: i % 2 === 1 ? '#fafbfc' : '#ffffff' }}>
-              <td style={{ ...tdStyle, textAlign: 'center', color: CLR.muted, fontWeight: 600 }}>{i + 1}</td>
-              <td style={{ ...tdStyle, fontWeight: 500, color: CLR.dark }}>{item.description}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', color: CLR.mid }}>{item.quantity}</td>
-              <td style={{ ...tdStyle, textAlign: 'right', color: CLR.mid }}>{formatMoney(item.unitPrice || 0, currency)}</td>
-              <td style={{ ...tdStyle, textAlign: 'right', color: item.discount > 0 ? '#b91c1c' : CLR.muted }}>
-                {item.discount > 0 ? `${item.discount}%` : '—'}
-              </td>
-              <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: CLR.dark }}>
-                {formatMoney(item.total || 0, currency)}
-              </td>
+      <div style={{ border: `1px solid ${CLR.border}`, borderRadius: '8px', overflow: 'hidden', margin: '0 0 20px' }}>
+        <table className="doc-table" style={{ width: '100%', borderCollapse: 'collapse', margin: 0, fontSize: '9pt' }}>
+          <thead style={{ display: 'table-header-group', background: '#0f172a' }}>
+            <tr style={{ background: '#0f172a' }}>
+              <th style={{ ...thStyle, textAlign: 'center', width: '36px' }}>#</th>
+              <th style={{ ...thStyle, textAlign: 'left' }}>Item Description</th>
+              <th style={{ ...thStyle, textAlign: 'center', width: '48px', whiteSpace: 'nowrap' }}>Qty</th>
+              <th style={{ ...thStyle, textAlign: 'right', width: '120px', whiteSpace: 'nowrap' }}>Unit Price</th>
+              <th style={{ ...thStyle, textAlign: 'right', width: '56px', whiteSpace: 'nowrap' }}>Disc.</th>
+              <th style={{ ...thStyle, textAlign: 'right', width: '126px', whiteSpace: 'nowrap' }}>Total</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(q.items || []).map((item, i, arr) => {
+              const cellStyle = i === arr.length - 1 ? { ...tdStyle, borderBottom: 'none' } : tdStyle
+              return (
+                <tr key={i} style={{ background: i % 2 === 1 ? '#f8fafc' : '#ffffff' }}>
+                  <td style={{ ...cellStyle, textAlign: 'center', color: CLR.muted, fontWeight: 600 }}>{i + 1}</td>
+                  <td style={{ ...cellStyle, fontWeight: 500, color: CLR.dark }}>{item.description}</td>
+                  <td style={{ ...cellStyle, textAlign: 'center', color: CLR.mid, whiteSpace: 'nowrap' }}>{item.quantity}</td>
+                  <td style={{ ...cellStyle, textAlign: 'right', color: CLR.mid, whiteSpace: 'nowrap' }}>{formatMoney(item.unitPrice || 0, currency)}</td>
+                  <td style={{ ...cellStyle, textAlign: 'right', color: item.discount > 0 ? '#b91c1c' : CLR.muted, whiteSpace: 'nowrap' }}>
+                    {item.discount > 0 ? `${item.discount}%` : '—'}
+                  </td>
+                  <td style={{ ...cellStyle, textAlign: 'right', fontWeight: 700, color: CLR.dark, whiteSpace: 'nowrap' }}>
+                    {formatMoney(item.total || 0, currency)}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {/* ── Totals & Commercial Breakdown ── */}
       <DocumentTotalsSection doc={q} currency={currency} showTransport showAdvance />

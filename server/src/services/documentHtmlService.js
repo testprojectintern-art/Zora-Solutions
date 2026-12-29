@@ -211,35 +211,40 @@ function termsBlockHtml(doc) {
 }
 
 function itemsTableHtml(items, currency) {
-  const thStyle = 'background:#0f172a;color:#ffffff;padding:9px 10px;font-size:7.8pt;line-height:1.2;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;border:none;white-space:nowrap;vertical-align:middle';
-  const tdStyle = 'border-bottom:1px solid #e2e8f0;padding:8px 10px;vertical-align:middle;font-size:9pt;line-height:1.35';
+  const thStyle = 'background:#0f172a;color:#ffffff;padding:9px 12px;font-size:7.8pt;line-height:1.2;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;border:none;white-space:nowrap;vertical-align:middle';
+  const tdStyle = 'border-bottom:1px solid #e2e8f0;padding:8px 12px;vertical-align:middle;font-size:9pt;line-height:1.35';
   const rows = (items || [])
     .map(
-      (item, i) => `
-    <tr style="background:${i % 2 === 1 ? '#fafbfc' : '#ffffff'}">
-      <td style="${tdStyle};text-align:center;color:#94a3b8;font-weight:600;width:34px">${i + 1}</td>
-      <td style="${tdStyle};color:#0f172a;font-weight:500">${esc(item.description)}</td>
-      <td style="${tdStyle};text-align:center;color:#334155;white-space:nowrap">${item.quantity || 1}</td>
-      <td style="${tdStyle};text-align:right;color:#334155;white-space:nowrap">${fmtMoney(item.unitPrice, currency)}</td>
-      <td style="${tdStyle};text-align:right;color:${item.discount > 0 ? '#b91c1c' : '#94a3b8'};white-space:nowrap">${item.discount > 0 ? `${item.discount}%` : '—'}</td>
-      <td style="${tdStyle};text-align:right;font-weight:700;color:#0f172a;white-space:nowrap">${fmtMoney(item.total, currency)}</td>
-    </tr>`,
+      (item, i, arr) => {
+        const rowTd = i === arr.length - 1 ? tdStyle.replace('border-bottom:1px solid #e2e8f0;', 'border-bottom:none;') : tdStyle;
+        return `
+    <tr style="background:${i % 2 === 1 ? '#f8fafc' : '#ffffff'}">
+      <td style="${rowTd};text-align:center;color:#94a3b8;font-weight:600;width:36px">${i + 1}</td>
+      <td style="${rowTd};color:#0f172a;font-weight:500">${esc(item.description)}</td>
+      <td style="${rowTd};text-align:center;color:#334155;white-space:nowrap">${item.quantity || 1}</td>
+      <td style="${rowTd};text-align:right;color:#334155;white-space:nowrap">${fmtMoney(item.unitPrice, currency)}</td>
+      <td style="${rowTd};text-align:right;color:${item.discount > 0 ? '#b91c1c' : '#94a3b8'};white-space:nowrap">${item.discount > 0 ? `${item.discount}%` : '—'}</td>
+      <td style="${rowTd};text-align:right;font-weight:700;color:#0f172a;white-space:nowrap">${fmtMoney(item.total, currency)}</td>
+    </tr>`;
+      },
     )
     .join('');
   return `
-    <table style="width:100%;border-collapse:collapse;margin:0 0 16px;font-size:9pt">
-      <thead>
-        <tr>
-          <th style="${thStyle};text-align:center;width:34px;border-top-left-radius:6px">#</th>
-          <th style="${thStyle};text-align:left">Item Description</th>
-          <th style="${thStyle};text-align:center;width:46px">Qty</th>
-          <th style="${thStyle};text-align:right;width:118px">Unit Price</th>
-          <th style="${thStyle};text-align:right;width:54px">Disc.</th>
-          <th style="${thStyle};text-align:right;width:124px;border-top-right-radius:6px">Total</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+    <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 16px">
+      <table style="width:100%;border-collapse:collapse;margin:0;font-size:9pt">
+        <thead style="background:#0f172a">
+          <tr style="background:#0f172a">
+            <th style="${thStyle};text-align:center;width:36px">#</th>
+            <th style="${thStyle};text-align:left">Item Description</th>
+            <th style="${thStyle};text-align:center;width:48px">Qty</th>
+            <th style="${thStyle};text-align:right;width:120px">Unit Price</th>
+            <th style="${thStyle};text-align:right;width:56px">Disc.</th>
+            <th style="${thStyle};text-align:right;width:126px">Total</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
 }
 
 async function getSettings() {
@@ -286,71 +291,77 @@ async function buildQuotationDocumentHtml(quotation, { bankLabel, includeSignatu
 
   const body = `
     ${buildLetterhead(settings)}
-    <div style="font-family:'Segoe UI',system-ui,sans-serif;color:#0f172a;font-size:10.5pt;line-height:1.55;padding:24px 28px;border:1px solid #cbd5e1;border-radius:4px">
+    <div style="font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;color:#0f172a;font-size:9.5pt;line-height:1.4">
       <!-- Title + Valid Until -->
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;page-break-inside:avoid">
+      <div class="doc-pdf-block" style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #e2e8f0;page-break-inside:avoid">
         <div>
-          <h2 style="margin:0 0 4px;font-size:20pt;font-weight:800;letter-spacing:0.06em;color:#0f172a">QUOTATION</h2>
-          ${q.title ? `<p style="margin:0;color:#475569;font-weight:500;font-size:10.5pt">${esc(q.title)}</p>` : ''}
+          <h2 style="margin:0;font-size:21pt;line-height:1.1;font-weight:900;letter-spacing:0.04em;color:#032d60;text-transform:uppercase">QUOTATION</h2>
+          ${(showRefOnDocument && q.quotationNo) ? `<div style="margin-top:6px"><span style="display:inline-block;background:#e0f2fe;color:#0284c7;font-weight:700;font-size:8.5pt;line-height:1.2;padding:4px 9px;border-radius:5px;letter-spacing:0.03em">${esc(q.quotationNo)}</span></div>` : ''}
+          ${q.title ? `<p style="margin:6px 0 0;color:#334155;font-weight:600;font-size:9.5pt">${esc(q.title)}</p>` : ''}
         </div>
-        <div style="text-align:right;font-size:10pt;color:#475569">
-          ${q.validUntil ? `<p style="margin:0"><span style="color:#94a3b8;text-transform:uppercase;font-size:8.5pt;font-weight:700;display:block;margin-bottom:2px">Valid until</span>${new Date(q.validUntil).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })}</p>` : ''}
+        <div style="text-align:right;font-size:9pt;color:#475569">
+          ${q.validUntil ? `<div><span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em;margin-bottom:2px">Valid Until</span><span style="color:#0f172a;font-weight:600">${new Date(q.validUntil).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>` : ''}
         </div>
       </div>
       <!-- Client + Prepared by info cards -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;page-break-inside:avoid">
-        <div style="padding:14px 16px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
-          <p style="margin:0 0 6px;font-size:8.5pt;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em">Quotation for</p>
-          <p style="margin:0;font-weight:700;font-size:10.5pt;color:#0f172a">${esc(q.client?.name || 'Client')}</p>
-          ${q.client?.email ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b">${esc(q.client.email)}</p>` : ''}
-          ${q.client?.phone ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b">${esc(q.client.phone)}</p>` : ''}
+      <div class="doc-pdf-block" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;page-break-inside:avoid">
+        <div style="padding:12px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
+          <p style="margin:0 0 6px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Quotation For</p>
+          <p style="margin:0;font-weight:700;font-size:10pt;color:#0f172a">${esc(q.client?.name || 'Valued Client')}</p>
+          ${q.client?.email ? `<p style="margin:3px 0 0;font-size:8.5pt;color:#475569">${esc(q.client.email)}</p>` : ''}
+          ${q.client?.phone ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#475569">${esc(q.client.phone)}</p>` : ''}
         </div>
-        <div style="padding:14px 16px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;text-align:right">
-          <p style="margin:0 0 6px;font-size:8.5pt;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em">Prepared by</p>
-          <p style="margin:0;font-weight:600;font-size:10.5pt;color:#0f172a">${esc(prepared)}</p>
-          ${payLabel ? `<p style="margin:6px 0 0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Payment:</span> ${esc(payLabel)}</p>` : ''}
-          ${bankLabel ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Bank:</span> ${esc(bankLabel)}</p>` : ''}
-          ${(q.bankBranch || q.bankAccount?.branchName) ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Bank branch:</span> ${esc(q.bankBranch || q.bankAccount?.branchName)}</p>` : ''}
+        <div style="padding:12px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
+          <p style="margin:0 0 6px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Issuing Details</p>
+          <table style="width:100%;border-collapse:collapse;font-size:8.5pt">
+            <tbody>
+              <tr><td style="padding:1.5px 0;color:#64748b;width:90px">Prepared By:</td><td style="padding:1.5px 0;color:#0f172a;font-weight:600;text-align:right">${esc(prepared || 'Zora Solutions')}</td></tr>
+              ${payLabel ? `<tr><td style="padding:1.5px 0;color:#64748b">Method:</td><td style="padding:1.5px 0;color:#334155;font-weight:500;text-align:right">${esc(payLabel)}</td></tr>` : ''}
+              ${bankLabel ? `<tr><td style="padding:1.5px 0;color:#64748b">Bank:</td><td style="padding:1.5px 0;color:#0f172a;font-weight:600;text-align:right">${esc(bankLabel)}</td></tr>` : ''}
+              ${(q.bankBranch || q.bankAccount?.branchName) ? `<tr><td style="padding:1.5px 0;color:#64748b">Branch:</td><td style="padding:1.5px 0;color:#334155;text-align:right">${esc(q.bankBranch || q.bankAccount?.branchName)}</td></tr>` : ''}
+            </tbody>
+          </table>
         </div>
       </div>
       ${itemsTableHtml(q.items, currency)}
-      ${documentTotalsHtml(q, currency, { showTransport: true, showAdvance: true })}
-      <!-- Notes (near totals — commercial section) -->
-      ${q.notes ? `
-      <div style="border-top:1px solid #e2e8f0;padding-top:14px;margin-bottom:16px;font-size:9.5pt;page-break-inside:avoid">
-        <p style="margin:0 0 6px;font-size:8.5pt;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.05em">Notes</p>
-        <p style="margin:0;white-space:pre-wrap;color:#475569;line-height:1.5">${esc(q.notes)}</p>
-      </div>` : ''}
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px">
+        <div style="flex:1;min-width:0">
+          ${q.notes ? `
+          <div class="doc-pdf-block" style="padding:10px 12px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;page-break-inside:avoid">
+            <p style="margin:0 0 4px;font-size:7.8pt;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.06em">Notes / Remarks</p>
+            <p style="margin:0;white-space:pre-wrap;color:#334155;font-size:8.5pt;line-height:1.45">${esc(q.notes)}</p>
+          </div>` : ''}
+        </div>
+        ${documentTotalsHtml(q, currency, { showTransport: true, showAdvance: true, width: '268px' })}
+      </div>
       ${signaturesHtml}
-      <!-- Reference -->
-      ${(showRefOnDocument && q.quotationNo) ? `<p style="text-align:right;font-size:8.5pt;color:#94a3b8;margin-top:14px;letter-spacing:0.04em">Ref: ${esc(q.quotationNo)}</p>` : ''}
       <!-- Terms & Conditions — modern card at the very bottom -->
       ${termsOlHtml ? `
-      <div style="margin-top:28px;page-break-inside:avoid">
-        <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden">
-          <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:10px 18px">
-            <p style="margin:0;font-size:9pt;font-weight:700;color:#ffffff;text-transform:uppercase;letter-spacing:0.08em">Terms &amp; Conditions</p>
+      <div class="doc-pdf-block" style="margin-top:16px;page-break-inside:avoid">
+        <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+          <div style="background:#0f172a;padding:8px 14px">
+            <p style="margin:0;font-size:8pt;line-height:1.25;font-weight:700;color:#ffffff;text-transform:uppercase;letter-spacing:0.08em">Terms &amp; Conditions</p>
           </div>
-          <div style="padding:14px 18px;background:#fafbfc">
-            <ol style="margin:0;padding-left:18px;font-size:8.5pt;line-height:1.7;color:#475569">${termsOlHtml}</ol>
+          <div style="padding:12px 16px;background:#fafbfc">
+            <ol style="margin:0;padding-left:18px;font-size:8.5pt;line-height:1.65;color:#475569">${termsOlHtml}</ol>
           </div>
         </div>
       </div>` : ''}
       <!-- Thank you — absolute bottom -->
-      ${thanks ? `<p style="margin:24px 0 0;text-align:center;font-style:italic;color:#94a3b8;font-size:9pt;border-top:1px solid #e2e8f0;padding-top:12px">${esc(thanks)}</p>` : ''}
+      ${thanks ? `<p class="doc-pdf-block" style="margin:16px 0 0;text-align:center;font-style:italic;color:#64748b;font-size:8pt;border-top:1px solid #e2e8f0;padding-top:10px;page-break-inside:avoid">${esc(thanks)}</p>` : ''}
     </div>`;
 
   /* Add @page CSS for proper multi-page PDF rendering — consistent fonts, spacing, no clipping */
   const pageCss = `
     <style>
-      @page { margin: 14mm; }
+      @page { margin: 10mm; }
       * { box-sizing: border-box; }
-      body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; font-size: 10.5pt; line-height: 1.55; }
+      body { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; color: #0f172a; font-size: 9.5pt; line-height: 1.4; }
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; page-break-after: auto; }
       thead { display: table-header-group; }
     </style>`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"/>${pageCss}</head><body style="margin:0;background:#fff"><div style="padding:14mm">${body}</div></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/>${pageCss}</head><body style="margin:0;background:#fff"><div style="padding:10mm 12mm">${body}</div></body></html>`;
 }
 
 async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature = false } = {}) {
@@ -455,19 +466,24 @@ async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature =
         </div>
       </div>
 
-      <div class="doc-pdf-block" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;page-break-inside:avoid">
-        <div style="padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
-          <p style="margin:0 0 4px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Billed To</p>
+      <div class="doc-pdf-block" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;page-break-inside:avoid">
+        <div style="padding:12px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
+          <p style="margin:0 0 6px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Billed To</p>
           <p style="margin:0;font-weight:700;font-size:10pt;color:#0f172a">${esc(inv.client?.name || 'Valued Client')}</p>
-          ${inv.client?.email ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b">${esc(inv.client.email)}</p>` : ''}
-          ${inv.client?.phone ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b">${esc(inv.client.phone)}</p>` : ''}
+          ${inv.client?.email ? `<p style="margin:3px 0 0;font-size:8.5pt;color:#475569">${esc(inv.client.email)}</p>` : ''}
+          ${inv.client?.phone ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#475569">${esc(inv.client.phone)}</p>` : ''}
         </div>
-        <div style="padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;text-align:right">
-          <p style="margin:0 0 4px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Payment &amp; Account Details</p>
-          ${payLabel ? `<p style="margin:0;font-size:8.5pt;color:#334155"><span style="color:#94a3b8">Method:</span> ${esc(payLabel)}</p>` : ''}
-          ${resolvedBankLabel ? `<p style="margin:2px 0 0;font-size:8.5pt;font-weight:600;color:#0f172a"><span style="color:#94a3b8;font-weight:500">Bank:</span> ${esc(resolvedBankLabel)}</p>` : ''}
-          ${(inv.bankBranch || inv.bankAccount?.branchName) ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b"><span style="color:#94a3b8">Branch:</span> ${esc(inv.bankBranch || inv.bankAccount?.branchName)}</p>` : ''}
-          ${inv.serviceType ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b"><span style="color:#94a3b8">Service:</span> ${esc(inv.serviceType)}</p>` : ''}
+        <div style="padding:12px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
+          <p style="margin:0 0 6px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Payment &amp; Account Details</p>
+          <table style="width:100%;border-collapse:collapse;font-size:8.5pt">
+            <tbody>
+              ${inv.invoiceNo ? `<tr><td style="padding:1.5px 0;color:#64748b;width:90px">Invoice No:</td><td style="padding:1.5px 0;color:#0f172a;font-weight:600;text-align:right">${esc(inv.invoiceNo)}</td></tr>` : ''}
+              ${inv.serviceType ? `<tr><td style="padding:1.5px 0;color:#64748b">Service:</td><td style="padding:1.5px 0;color:#334155;font-weight:500;text-align:right">${esc(inv.serviceType)}</td></tr>` : ''}
+              ${payLabel ? `<tr><td style="padding:1.5px 0;color:#64748b">Method:</td><td style="padding:1.5px 0;color:#334155;font-weight:500;text-align:right">${esc(payLabel)}</td></tr>` : ''}
+              ${resolvedBankLabel ? `<tr><td style="padding:1.5px 0;color:#64748b">Bank:</td><td style="padding:1.5px 0;color:#0f172a;font-weight:600;text-align:right">${esc(resolvedBankLabel)}</td></tr>` : ''}
+              ${(inv.bankBranch || inv.bankAccount?.branchName) ? `<tr><td style="padding:1.5px 0;color:#64748b">Branch:</td><td style="padding:1.5px 0;color:#334155;text-align:right">${esc(inv.bankBranch || inv.bankAccount?.branchName)}</td></tr>` : ''}
+            </tbody>
+          </table>
         </div>
       </div>
 

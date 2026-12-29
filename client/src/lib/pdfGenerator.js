@@ -54,12 +54,24 @@ export async function renderHtmlToPdf(htmlString) {
   const preparedHtml = await inlineImagesToDataUrls(htmlString);
 
   const container = document.createElement('div');
+  container.className = 'pdf-render-sandbox';
   container.style.width = `${A4_WIDTH_PX}px`;
   container.style.position = 'absolute';
   container.style.left = '-9999px';
-  container.style.top = '-9999px';
+  container.style.top = '0';
   container.style.background = '#ffffff';
-  container.innerHTML = preparedHtml;
+  container.innerHTML = `
+    <style>
+      .pdf-render-sandbox, .pdf-render-sandbox * {
+        font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif !important;
+        letter-spacing: normal;
+      }
+      .pdf-render-sandbox table {
+        border-collapse: collapse !important;
+      }
+    </style>
+    ${preparedHtml}
+  `;
   document.body.appendChild(container);
 
   try {

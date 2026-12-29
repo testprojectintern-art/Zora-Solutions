@@ -40,6 +40,16 @@
   p, span, a, li, td, th, label, input, textarea, select, button {
     font-family: 'Poppins', sans-serif !important;
   }
+
+  /* Document / PDF render sandbox: must use clean system sans-serif so html2canvas never suffers Poppins baseline shift */
+  .pdf-render-sandbox,
+  .pdf-render-sandbox *,
+  .invoice-doc-inner,
+  .invoice-doc-inner *,
+  .quotation-doc-inner,
+  .quotation-doc-inner * {
+    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif !important;
+  }
 }
 
 /* ── Zora Logo Blue on hero/gradient sections ─────── */
