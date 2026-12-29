@@ -219,7 +219,8 @@ export default function AdminInvoices() {
   const sendMut = useMutation({
     mutationFn: ({ id, methods }) => api.post(`/invoices/${id}/send`, { methods }),
     onSuccess: (res, { methods }) => {
-      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+      qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
       const link = res.data?.shareLink
       if (link && methods?.includes('link')) {
         navigator.clipboard?.writeText(link).then(() => toast.success(`${res.data?.message || 'Sent'} · Link copied`)).catch(() => toast.success(res.data?.message || 'Sent'))
@@ -234,8 +235,9 @@ export default function AdminInvoices() {
   const previewSaveMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/invoices/${id}`, data),
     onSuccess: (_, { id }) => {
-      qc.invalidateQueries(['admin-invoices'])
-      qc.invalidateQueries(['invoice', id])
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+      qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
+      qc.invalidateQueries({ queryKey: ['invoice', id] })
       toast.success('Invoice updated from preview')
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Save failed'),
@@ -244,7 +246,8 @@ export default function AdminInvoices() {
   const createMut = useMutation({
     mutationFn: d => api.post('/invoices', d),
     onSuccess: (res) => {
-      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+      qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
       toast.success('Invoice created')
       openSavedInvoicePreview(res.data?.invoice)
     },
@@ -252,8 +255,10 @@ export default function AdminInvoices() {
   })
   const updateMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/invoices/${id}`, data),
-    onSuccess: (res) => {
-      qc.invalidateQueries(['admin-invoices'])
+    onSuccess: (res, { id }) => {
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+      qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
+      qc.invalidateQueries({ queryKey: ['invoice', id] })
       toast.success('Updated')
       openSavedInvoicePreview(res.data?.invoice)
     },
@@ -262,7 +267,8 @@ export default function AdminInvoices() {
   const deleteMut = useMutation({
     mutationFn: ({ id, password }) => api.delete(`/invoices/${id}`, { data: { password } }),
     onSuccess: () => {
-      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+      qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
       qc.invalidateQueries({ queryKey: ['finance-overview'] })
       qc.invalidateQueries({ queryKey: ['finance-entries-category'] })
       toast.success('Invoice deleted')
@@ -273,8 +279,10 @@ export default function AdminInvoices() {
 
   const revertMut = useMutation({
     mutationFn: ({ id, targetStatus }) => api.post(`/invoices/${id}/revert`, { targetStatus, revertPayments: true }),
-    onSuccess: (res) => {
-      qc.invalidateQueries(['admin-invoices'])
+    onSuccess: (res, { id }) => {
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+      qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
+      qc.invalidateQueries({ queryKey: ['invoice', id] })
       qc.invalidateQueries({ queryKey: ['finance-overview'] })
       qc.invalidateQueries({ queryKey: ['finance-entries-category'] })
       qc.invalidateQueries({ queryKey: ['bank-accounts'] })

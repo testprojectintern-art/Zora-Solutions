@@ -57,15 +57,21 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
     qc.invalidateQueries({ queryKey: ['finance-pl'] })
     qc.invalidateQueries({ queryKey: ['finance-entries'] })
     qc.invalidateQueries({ queryKey: ['analytics'] })
+    qc.invalidateQueries({ queryKey: ['bank-tx-history-all'] })
+  }
+
+  const refreshInvoiceQueries = () => {
+    qc.invalidateQueries({ queryKey: ['invoice', invoiceId] })
+    qc.invalidateQueries({ queryKey: ['admin-invoices'] })
+    qc.invalidateQueries({ queryKey: ['admin-subscription-invoices'] })
+    qc.invalidateQueries({ queryKey: ['bank-accounts'] })
+    invalidateFinance()
   }
 
   const recordPayMut = useMutation({
     mutationFn: d => api.post(`/invoices/${invoiceId}/payments`, d),
     onSuccess: () => {
-      qc.invalidateQueries(['invoice', invoiceId])
-      qc.invalidateQueries(['admin-invoices'])
-      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
-      invalidateFinance()
+      refreshInvoiceQueries()
       toast.success('Payment recorded')
       setShowPaymentModal(false)
       reset()
@@ -76,10 +82,7 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
   const recordAdvMut = useMutation({
     mutationFn: d => api.post(`/invoices/${invoiceId}/advances`, d),
     onSuccess: () => {
-      qc.invalidateQueries(['invoice', invoiceId])
-      qc.invalidateQueries(['admin-invoices'])
-      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
-      invalidateFinance()
+      refreshInvoiceQueries()
       toast.success('Advance recorded')
       setShowAdvanceModal(false)
       reset()
@@ -90,9 +93,7 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
   const cancelMut = useMutation({
     mutationFn: () => api.put(`/invoices/${invoiceId}`, { status: 'cancelled' }),
     onSuccess: () => {
-      qc.invalidateQueries(['invoice', invoiceId])
-      qc.invalidateQueries(['admin-invoices'])
-      invalidateFinance()
+      refreshInvoiceQueries()
       toast.success('Invoice cancelled')
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to cancel'),
@@ -101,10 +102,7 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
   const revertPaymentMut = useMutation({
     mutationFn: (paymentId) => api.delete(`/invoices/${invoiceId}/payments/${paymentId}`),
     onSuccess: () => {
-      qc.invalidateQueries(['invoice', invoiceId])
-      qc.invalidateQueries(['admin-invoices'])
-      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
-      invalidateFinance()
+      refreshInvoiceQueries()
       toast.success('Payment reverted')
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to revert payment'),
@@ -113,10 +111,7 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
   const revertInvoiceMut = useMutation({
     mutationFn: (targetStatus = 'draft') => api.post(`/invoices/${invoiceId}/revert`, { targetStatus, revertPayments: true }),
     onSuccess: (res) => {
-      qc.invalidateQueries(['invoice', invoiceId])
-      qc.invalidateQueries(['admin-invoices'])
-      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
-      invalidateFinance()
+      refreshInvoiceQueries()
       toast.success(res.data?.message || 'Invoice reverted')
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to revert invoice'),
@@ -125,12 +120,20 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
   const updateDueDateMut = useMutation({
     mutationFn: (newDate) => api.put(`/invoices/${invoiceId}`, { dueDate: newDate || null }),
     onSuccess: () => {
-      qc.invalidateQueries(['invoice', invoiceId])
-      qc.invalidateQueries(['admin-invoices'])
+      refreshInvoiceQueries()
       setEditingDueDate(false)
       toast.success('Due date updated')
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to update due date'),
+  })
+
+  const updateStatusMut = useMutation({
+    mutationFn: (newStatus) => api.put(`/invoices/${invoiceId}`, { status: newStatus }),
+    onSuccess: (_, newStatus) => {
+      refreshInvoiceQueries()
+      toast.success(`Invoice status changed to ${newStatus}`)
+    },
+    onError: e => toast.error(e.response?.data?.message || 'Failed to update status'),
   })
 
   if (!invoiceId) return null
@@ -393,6 +396,22 @@ export default function InvoiceDetail({ invoiceId, initialModal = null, onClose 
                   </div>
                   <div className="p-5 space-y-4">
                     <div><p className="text-xs text-slate-400 mb-0.5">Client</p><p className="font-medium text-slate-800">{inv?.client?.name}</p><p className="text-sm text-slate-500">{inv?.client?.email}</p></div>
+                    <div>
+                      <p className="text-xs text-slate-400 mb-1">Invoice Status</p>
+                      <select
+                        value={inv?.status || 'draft'}
+                        disabled={updateStatusMut.isPending}
+                        onChange={(e) => updateStatusMut.mutate(e.target.value)}
+                        className="form-select py-1.5 text-sm font-semibold capitalize max-w-[200px]"
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="unpaid">Unpaid</option>
+                        <option value="partial">Partial</option>
+                        <option value="paid">Paid</option>
+                        <option value="overdue">Overdue</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </div>
                     {inv?.branch && <div><p className="text-xs text-slate-400 mb-0.5">Branch</p><p className="font-medium text-slate-800">{inv?.branch?.name}</p></div>}
                   </div>
                 </div>

@@ -375,7 +375,9 @@ exports.updateInvoice = async (req, res, next) => {
 
     if (status !== undefined && status !== existing.status) {
       updates.status = status;
-      if (status === 'cancelled' || status === 'draft' || status === 'unpaid') {
+      if (status === 'paid') {
+        updates.paidAt = existing.paidAt || new Date();
+      } else if (status === 'cancelled' || status === 'draft' || status === 'unpaid') {
         updates.paidAt = null;
       }
       await createAuditLog({
@@ -435,6 +437,17 @@ exports.recordPayment = async (req, res, next) => {
     await invoice.save(); // triggers pre-save for totals + status
 
     const lastPayment = invoice.payments[invoice.payments.length - 1];
+    await Payment.create({
+      invoice: invoice._id,
+      client: invoice.client,
+      paymentType: 'invoice',
+      amount: payAmt,
+      currency: invoice.currency || 'LKR',
+      method: method || 'cash',
+      status: 'completed',
+      paidAt: lastPayment?.date || new Date(),
+    }).catch(() => {});
+
     await logInvoicePaymentIncome({
       invoice,
       amount: payAmt,
@@ -519,6 +532,17 @@ exports.recordAdvance = async (req, res, next) => {
     await invoice.save();
 
     const lastAdvance = invoice.payments[invoice.payments.length - 1];
+    await Payment.create({
+      invoice: invoice._id,
+      client: invoice.client,
+      paymentType: 'invoice',
+      amount: payAmt,
+      currency: invoice.currency || 'LKR',
+      method: method || 'cash',
+      status: 'completed',
+      paidAt: lastAdvance?.date || new Date(),
+    }).catch(() => {});
+
     await logInvoicePaymentIncome({
       invoice,
       amount: payAmt,
@@ -978,11 +1002,53 @@ exports.calcItems = calcItems;
 exports.getPaymentHistory = async (req, res, next) => {
   try {
     let query = {};
-    if (req.user.role === 'client') query.client = req.user._id;
-    const payments = await Payment.find(query)
-      .populate('invoice', 'invoiceNo total')
-      .populate('client', 'name email')
-      .sort({ createdAt: -1 });
-    res.json({ success: true, payments });
+    let invQuery = { 'payments.0': { $exists: true } };
+    if (req.user.role === 'client') {
+      query.client = req.user._id;
+      invQuery.client = req.user._id;
+    }
+    const [paymentDocs, invoicesWithPayments] = await Promise.all([
+      Payment.find(query)
+        .populate('invoice', 'invoiceNo total')
+        .populate('client', 'name email')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Invoice.find(invQuery)
+        .select('invoiceNo total currency client payments')
+        .populate('client', 'name email')
+        .sort({ updatedAt: -1 })
+        .lean(),
+    ]);
+
+    const merged = [...paymentDocs];
+    for (const inv of invoicesWithPayments) {
+      for (const p of inv.payments || []) {
+        const pDate = p.date ? new Date(p.date).toDateString() : '';
+        const exists = paymentDocs.some(
+          (pd) => String(pd.invoice?._id || pd.invoice) === String(inv._id)
+            && Math.abs(Number(pd.amount || 0) - Number(p.amount || 0)) < 0.01
+            && (pd.paidAt ? new Date(pd.paidAt).toDateString() : '') === pDate
+        );
+        if (!exists) {
+          merged.push({
+            _id: p._id,
+            invoice: { _id: inv._id, invoiceNo: inv.invoiceNo, total: inv.total },
+            client: inv.client,
+            paymentType: 'invoice',
+            amount: p.amount,
+            currency: inv.currency || 'LKR',
+            method: p.method || 'cash',
+            status: 'completed',
+            isAdvance: Boolean(p.isAdvance),
+            reference: p.reference || '',
+            paidAt: p.date || p.createdAt,
+            createdAt: p.createdAt || p.date,
+          });
+        }
+      }
+    }
+
+    merged.sort((a, b) => new Date(b.paidAt || b.createdAt) - new Date(a.paidAt || a.createdAt));
+    res.json({ success: true, payments: merged });
   } catch (err) { next(err); }
 };
