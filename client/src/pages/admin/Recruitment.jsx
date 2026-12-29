@@ -48,7 +48,7 @@ export default function AdminRecruitment() {
   })
   const updateStatusMut = useMutation({
     mutationFn: ({ id, status }) => api.put(`/recruitment/applications/${id}/status`, { status }),
-    onSuccess: () => { qc.invalidateQueries(['admin-applications']); toast.success('Status updated') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-applications'] }); toast.success('Status updated') },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
 

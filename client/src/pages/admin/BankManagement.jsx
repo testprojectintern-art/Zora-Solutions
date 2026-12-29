@@ -35,17 +35,17 @@ export default function AdminBankManagement() {
 
   const createMut = useMutation({
     mutationFn: p => api.post('/bank-accounts', p),
-    onSuccess: () => { qc.invalidateQueries(['bank-accounts']); toast.success('Account added'); setShowCreate(false); setForm(EMPTY) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bank-accounts'] }); toast.success('Account added'); setShowCreate(false); setForm(EMPTY) },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const updateMut = useMutation({
     mutationFn: ({ id, ...p }) => api.put(`/bank-accounts/${id}`, p),
-    onSuccess: () => { qc.invalidateQueries(['bank-accounts']); toast.success('Updated'); setEditing(null) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bank-accounts'] }); toast.success('Updated'); setEditing(null) },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const deleteMut = useMutation({
     mutationFn: id => api.delete(`/bank-accounts/${id}`),
-    onSuccess: () => { qc.invalidateQueries(['bank-accounts']); toast.success('Removed') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bank-accounts'] }); toast.success('Removed') },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const { requestDelete: requestDeleteBank, DeletePasswordModal: bankDeleteModal } = useDeleteWithPassword(deleteMut, {
@@ -54,7 +54,7 @@ export default function AdminBankManagement() {
   })
   const txnMut = useMutation({
     mutationFn: ({ id, ...p }) => api.post(`/bank-accounts/${id}/transaction`, p),
-    onSuccess: () => { qc.invalidateQueries(['bank-accounts']); toast.success('Transaction recorded'); setTxnTarget(null); setTxnForm({ type: 'deposit', amount: '', description: '', date: new Date().toISOString().split('T')[0] }) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bank-accounts'] }); toast.success('Transaction recorded'); setTxnTarget(null); setTxnForm({ type: 'deposit', amount: '', description: '', date: new Date().toISOString().split('T')[0] }) },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
 

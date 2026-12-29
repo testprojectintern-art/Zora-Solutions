@@ -54,7 +54,7 @@ export default function AdminPerformance() {
   const stats = statsData?.stats || {}
 
   // ── Mutations ─────────────────────────────────────────────────────────────────
-  const inv = () => { qc.invalidateQueries(['targets']); qc.invalidateQueries(['target-stats']) }
+  const inv = () => { qc.invalidateQueries({ queryKey: ['targets'] }); qc.invalidateQueries({ queryKey: ['target-stats'] }) }
 
   const createMut = useMutation({
     mutationFn: d => api.post('/targets', d),

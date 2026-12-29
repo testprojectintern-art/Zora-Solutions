@@ -19,7 +19,7 @@ export default function CandidateProfile() {
 
   const updateMut = useMutation({
     mutationFn: ({ status, interviewDate, notes }) => api.put(`/recruitment/applications/${id}/status`, { status, interviewDate, notes }),
-    onSuccess: () => { qc.invalidateQueries(['application', id]); toast.success('Updated') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['application', id] }); toast.success('Updated') },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
 

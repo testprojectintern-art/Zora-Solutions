@@ -85,19 +85,19 @@ export default function LeavePolicies({ triggerNew }) {
 
   const createMut = useMutation({
     mutationFn: d => api.post('/leaves/policies', d),
-    onSuccess: () => { qc.invalidateQueries(['leave-policies']); toast.success('Policy created'); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leave-policies'] }); toast.success('Policy created'); closeModal() },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
 
   const updateMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/leaves/policies/${id}`, data),
-    onSuccess: () => { qc.invalidateQueries(['leave-policies']); toast.success('Policy updated'); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leave-policies'] }); toast.success('Policy updated'); closeModal() },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
 
   const deleteMut = useMutation({
     mutationFn: id => api.delete(`/leaves/policies/${id}`),
-    onSuccess: () => { qc.invalidateQueries(['leave-policies']); toast.success('Policy deleted'); setDeleteId(null) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['leave-policies'] }); toast.success('Policy deleted'); setDeleteId(null) },
     onError: e => toast.error(e.response?.data?.message || 'Delete failed'),
   })
 

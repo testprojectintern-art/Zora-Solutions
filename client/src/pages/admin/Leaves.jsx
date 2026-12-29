@@ -110,7 +110,7 @@ export default function AdminLeaves() {
   }, [allLeaves, search])
 
   // ── Mutations ─────────────────────────────────────────────────────────────────
-  const inv = () => qc.invalidateQueries(['leaves'])
+  const inv = () => qc.invalidateQueries({ queryKey: ['leaves'] })
 
   const updateMut = useMutation({
     mutationFn: ({ id, status, remarks, rejectedReason }) => api.put(`/leaves/${id}/status`, { status, remarks, rejectedReason }),

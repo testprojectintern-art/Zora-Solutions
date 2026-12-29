@@ -144,12 +144,12 @@ export default function IncomeTax() {
 
   const createConfigMut = useMutation({
     mutationFn: () => api.post('/income-tax/configs', configForm),
-    onSuccess: () => { toast.success('Tax config saved'); qc.invalidateQueries(['tax-configs']) },
+    onSuccess: () => { toast.success('Tax config saved'); qc.invalidateQueries({ queryKey: ['tax-configs'] }) },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const deleteConfigMut = useMutation({
     mutationFn: id => api.delete(`/income-tax/configs/${id}`),
-    onSuccess: () => { toast.success('Deleted'); qc.invalidateQueries(['tax-configs']) },
+    onSuccess: () => { toast.success('Deleted'); qc.invalidateQueries({ queryKey: ['tax-configs'] }) },
   })
   const { requestDelete: requestDeleteConfig, DeletePasswordModal: configDeleteModal } = useDeleteWithPassword(
     { mutateAsync: (id) => deleteConfigMut.mutateAsync(id) },
@@ -163,7 +163,7 @@ export default function IncomeTax() {
     },
     onSuccess: () => {
       toast.success('Tax profile saved')
-      qc.invalidateQueries(['tax-profiles'])
+      qc.invalidateQueries({ queryKey: ['tax-profiles'] })
       setProfileModal(null)
       setProfileForm({ ...EMPTY_PROFILE })
     },
@@ -173,7 +173,7 @@ export default function IncomeTax() {
     mutationFn: id => api.delete(`/income-tax/profiles/${id}`),
     onSuccess: () => {
       toast.success('Tax profile deleted')
-      qc.invalidateQueries(['tax-profiles'])
+      qc.invalidateQueries({ queryKey: ['tax-profiles'] })
       setViewProfile(null)
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
@@ -187,7 +187,7 @@ export default function IncomeTax() {
     onSuccess: (r) => {
       const extra = r.data.monthsProcessed ? ` across ${r.data.monthsProcessed} month(s)` : ''
       toast.success(`Generated ${r.data.count} records${extra}`)
-      qc.invalidateQueries(['tax-records'])
+      qc.invalidateQueries({ queryKey: ['tax-records'] })
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })

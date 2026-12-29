@@ -94,17 +94,17 @@ export default function AdminProjects() {
 
   const createMut = useMutation({
     mutationFn: d => api.post('/projects', d),
-    onSuccess: () => { qc.invalidateQueries(['admin-projects']); toast.success('Project created'); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-projects'] }); toast.success('Project created'); closeModal() },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const updateMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/projects/${id}`, data),
-    onSuccess: () => { qc.invalidateQueries(['admin-projects']); toast.success('Updated'); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-projects'] }); toast.success('Updated'); closeModal() },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const deleteMut = useMutation({
     mutationFn: id => api.delete(`/projects/${id}`),
-    onSuccess: () => { qc.invalidateQueries(['admin-projects']); toast.success('Deleted') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-projects'] }); toast.success('Deleted') },
   })
   const { requestDelete: requestDeleteProject, DeletePasswordModal: projectDeleteModal } = useDeleteWithPassword(deleteMut, {
     title: 'Delete project',

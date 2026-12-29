@@ -218,7 +218,7 @@ export default function AdminPayroll() {
 
   const generateAllMut = useMutation({
     mutationFn: () => api.post('/payroll/generate-all', { month, year, branch: branchFilter }),
-    onSuccess: r => { qc.invalidateQueries(['payroll']); toast.success(`Generated ${r.data.generated} payslips`) },
+    onSuccess: r => { qc.invalidateQueries({ queryKey: ['payroll'] }); toast.success(`Generated ${r.data.generated} payslips`) },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const generateOneMut = useMutation({
@@ -267,18 +267,18 @@ export default function AdminPayroll() {
     onSuccess: () => { 
       toast.success('OT added'); 
       setOtAmount(0); setOtHours(0); setOtNote('');
-      qc.invalidateQueries(['overtime']);
+      qc.invalidateQueries({ queryKey: ['overtime'] });
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const reviewMut = useMutation({
     mutationFn: id => api.put(`/payroll/${id}/review`),
-    onSuccess: () => { qc.invalidateQueries(['payroll']); toast.success('Marked as reviewed') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['payroll'] }); toast.success('Marked as reviewed') },
     onError: e => toast.error(e.response?.data?.message || 'Review failed'),
   })
   const approveMut = useMutation({
     mutationFn: id => api.put(`/payroll/${id}/approve`),
-    onSuccess: () => { qc.invalidateQueries(['payroll']); toast.success('Approved') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['payroll'] }); toast.success('Approved') },
     onError: e => toast.error(e.response?.data?.message || 'Approval failed'),
   })
   const payMut = useMutation({
@@ -289,7 +289,7 @@ export default function AdminPayroll() {
       payslipSignatory: buildSignatoryPayload(),
     }),
     onSuccess: () => {
-      qc.invalidateQueries(['payroll'])
+      qc.invalidateQueries({ queryKey: ['payroll'] })
       qc.invalidateQueries({ queryKey: ['bank-accounts'] })
       qc.invalidateQueries({ queryKey: ['bank-tx-history-all'] })
       refetch()
@@ -324,14 +324,14 @@ export default function AdminPayroll() {
   }
   const updateMut = useMutation({
     mutationFn: ({ id, ...p }) => api.put(`/payroll/${id}`, p),
-    onSuccess: () => { qc.invalidateQueries(['payroll']); toast.success('Payroll updated'); setEditPayroll(null) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['payroll'] }); toast.success('Payroll updated'); setEditPayroll(null) },
     onError: e => toast.error(e.response?.data?.message || 'Update failed'),
   })
   const deleteMut = useMutation({
     mutationFn: id => api.delete(`/payroll/${id}`),
     onSuccess: () => { toast.success('Deleted'); setDeleteId(null); setDeletePassword('') },
     onError: e => toast.error(e.response?.data?.message || 'Delete failed'),
-    onSettled: () => qc.invalidateQueries(['payroll']),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['payroll'] }),
   })
 
   const confirmDelete = async () => {
@@ -1401,7 +1401,7 @@ export default function AdminPayroll() {
                         api.put(`/payroll/${previewPayroll._id}`, { status: 'reviewed' })
                           .then(() => {
                             toast.success('Payment rolled back successfully', { id: loadingToast });
-                            qc.invalidateQueries(['payrolls-list']);
+                            qc.invalidateQueries({ queryKey: ['payrolls-list'] });
                             setPreviewPayroll(null);
                           })
                           .catch(e => toast.error(e.response?.data?.message || 'Rollback failed', { id: loadingToast }));

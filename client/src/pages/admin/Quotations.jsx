@@ -184,8 +184,8 @@ export default function AdminQuotations() {
   const previewSaveMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/quotations/${id}`, data),
     onSuccess: (_, { id }) => {
-      qc.invalidateQueries(['quotations'])
-      qc.invalidateQueries(['quotation', id])
+      qc.invalidateQueries({ queryKey: ['quotations'] })
+      qc.invalidateQueries({ queryKey: ['quotation', id] })
       toast.success('Quotation updated from preview')
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Save failed'),
@@ -194,7 +194,7 @@ export default function AdminQuotations() {
   const sendMut = useMutation({
     mutationFn: ({ id, methods }) => api.post(`/quotations/${id}/send`, { methods }),
     onSuccess: (res, { methods }) => {
-      qc.invalidateQueries(['quotations'])
+      qc.invalidateQueries({ queryKey: ['quotations'] })
       const link = res.data?.shareLink
       if (link && methods?.includes('link')) {
         navigator.clipboard?.writeText(link).then(() => toast.success(`${res.data?.message || 'Sent'} · Link copied`)).catch(() => toast.success(res.data?.message || 'Sent'))
@@ -260,7 +260,7 @@ export default function AdminQuotations() {
   const createMut = useMutation({
     mutationFn: d => api.post('/quotations', d),
     onSuccess: (res) => {
-      qc.invalidateQueries(['quotations'])
+      qc.invalidateQueries({ queryKey: ['quotations'] })
       toast.success('Quotation created')
       openSavedQuotationPreview(res.data?.quotation)
     },
@@ -269,7 +269,7 @@ export default function AdminQuotations() {
   const updateMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/quotations/${id}`, data),
     onSuccess: (res) => {
-      qc.invalidateQueries(['quotations'])
+      qc.invalidateQueries({ queryKey: ['quotations'] })
       toast.success('Updated')
       openSavedQuotationPreview(res.data?.quotation)
     },
@@ -277,14 +277,14 @@ export default function AdminQuotations() {
   })
   const statusMut = useMutation({
     mutationFn: ({ id, status }) => api.put(`/quotations/${id}`, { status }),
-    onSuccess: () => { qc.invalidateQueries(['quotations']); toast.success('Status updated') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['quotations'] }); toast.success('Status updated') },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const convertMut = useMutation({
     mutationFn: id => api.post(`/quotations/${id}/convert-to-invoice`),
     onSuccess: (res) => {
-      qc.invalidateQueries(['quotations'])
-      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['quotations'] })
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] })
       toast.success(`Invoice ${res?.data?.invoice?.invoiceNo || ''} created successfully`)
       setConvertTarget(null)
     },
@@ -292,7 +292,7 @@ export default function AdminQuotations() {
   })
   const deleteMut = useMutation({
     mutationFn: ({ id, password }) => api.delete(`/quotations/${id}`, { data: { password } }),
-    onSuccess: () => { qc.invalidateQueries(['quotations']); toast.success('Deleted') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['quotations'] }); toast.success('Deleted') },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const clients = (clientData?.clients || clientData?.users || []).filter(u => !u.role || u.role === 'client')

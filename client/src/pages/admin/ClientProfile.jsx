@@ -33,13 +33,13 @@ export default function ClientProfile() {
 
   const updateMut = useMutation({
     mutationFn: d => api.put(`/clients/${id}/profile`, d),
-    onSuccess: () => { qc.invalidateQueries(['client', id]); toast.success('Profile updated'); setShowEditModal(false) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['client', id] }); toast.success('Profile updated'); setShowEditModal(false) },
     onError: e => toast.error(e.response?.data?.message || 'Update failed')
   })
 
   const addNoteMut = useMutation({
     mutationFn: d => api.post(`/clients/${id}/notes`, d),
-    onSuccess: () => { qc.invalidateQueries(['client', id]); toast.success('Activity logged'); setShowNoteModal(false); resetNote() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['client', id] }); toast.success('Activity logged'); setShowNoteModal(false); resetNote() },
     onError: e => toast.error(e.response?.data?.message || 'Failed')
   })
 

@@ -24,17 +24,17 @@ export default function AdminBranches() {
 
   const createMut = useMutation({
     mutationFn: d => api.post('/branches', d),
-    onSuccess: () => { qc.invalidateQueries(['branches']); toast.success('Branch created'); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['branches'] }); toast.success('Branch created'); closeModal() },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const updateMut = useMutation({
     mutationFn: ({ id, data }) => api.put(`/branches/${id}`, data),
-    onSuccess: () => { qc.invalidateQueries(['branches']); toast.success('Updated'); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['branches'] }); toast.success('Updated'); closeModal() },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
   const deleteMut = useMutation({
     mutationFn: ({ id, password }) => api.delete(`/branches/${id}`, { data: { password } }),
-    onSuccess: () => { qc.invalidateQueries(['branches']); toast.success('Branch deleted'); setDeleteTarget(null) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['branches'] }); toast.success('Branch deleted'); setDeleteTarget(null) },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   })
 

@@ -45,8 +45,8 @@ export default function BankTransactionHistory() {
   const deleteMut = useMutation({
     mutationFn: (tx) => api.delete(`/bank-accounts/${tx.bankAccountId}/transaction/${tx._id}`),
     onSuccess: () => {
-      qc.invalidateQueries(['bank-tx-history-all'])
-      qc.invalidateQueries(['bank-accounts'])
+      qc.invalidateQueries({ queryKey: ['bank-tx-history-all'] })
+      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
       toast.success('Transaction deleted successfully')
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Delete failed')

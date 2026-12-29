@@ -40,7 +40,7 @@ export default function AttendancePolicies({ triggerNew }) {
   const employees = empData?.employees || []
   const policies = data?.policies || []
 
-  const inv = () => qc.invalidateQueries(['attendance-policies'])
+  const inv = () => qc.invalidateQueries({ queryKey: ['attendance-policies'] })
   const f = (k,v) => setForm(s=>({...s,[k]:v}))
 
   const saveMut = useMutation({

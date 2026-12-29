@@ -99,7 +99,7 @@ export default function Meetings() {
       toast.success('Meeting link shared via message successfully!')
       setShareMeeting(null)
       setSelectedUsersToShare([])
-      qc.invalidateQueries(['meetings'])
+      qc.invalidateQueries({ queryKey: ['meetings'] })
     },
     onError: () => toast.error('Failed to share meeting')
   })
@@ -119,7 +119,7 @@ export default function Meetings() {
       toast.success('Meeting invitations sent via email successfully!')
       setShareMeeting(null)
       setSelectedUsersToShare([])
-      qc.invalidateQueries(['meetings'])
+      qc.invalidateQueries({ queryKey: ['meetings'] })
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed to send emails')
   })

@@ -49,7 +49,7 @@ export default function SmsLogs() {
       setShowCompose(false)
       setComposeMessage('')
       setSelectedRecipients([])
-      qc.invalidateQueries(['sms-logs'])
+      qc.invalidateQueries({ queryKey: ['sms-logs'] })
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to send SMS')
   })

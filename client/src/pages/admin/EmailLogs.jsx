@@ -59,7 +59,7 @@ export default function EmailLogs() {
       setComposeSubject('')
       setComposeMessage('')
       setSelectedRecipients([])
-      qc.invalidateQueries(['email-logs'])
+      qc.invalidateQueries({ queryKey: ['email-logs'] })
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to send emails')
   })
@@ -68,7 +68,7 @@ export default function EmailLogs() {
     mutationFn: (id) => api.post(`/email-logs/${id}/resend`).then(r => r.data),
     onSuccess: (d) => {
       toast.success(d.message || 'Email resent successfully!')
-      qc.invalidateQueries(['email-logs'])
+      qc.invalidateQueries({ queryKey: ['email-logs'] })
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed to resend email'),
   })

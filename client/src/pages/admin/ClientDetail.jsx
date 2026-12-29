@@ -25,8 +25,8 @@ export default function ClientDetail({ clientId, onClose }) {
     onSuccess: () => {
       toast.success('Profile updated')
       setEditingProfile(false)
-      qc.invalidateQueries(['client-detail', clientId])
-      qc.invalidateQueries(['admin-clients'])
+      qc.invalidateQueries({ queryKey: ['client-detail', clientId] })
+      qc.invalidateQueries({ queryKey: ['admin-clients'] })
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to update')
   })
@@ -36,7 +36,7 @@ export default function ClientDetail({ clientId, onClose }) {
     onSuccess: () => {
       toast.success('Note added')
       setNoteForm({ notes: '', type: 'note', followUpDate: '' })
-      qc.invalidateQueries(['client-detail', clientId])
+      qc.invalidateQueries({ queryKey: ['client-detail', clientId] })
     }
   })
 
