@@ -41,6 +41,10 @@ export default function DocumentTotalsSection({
   const transport = Number(doc.transportCharge || 0)
   const tax = Number(doc.tax || 0)
   const total = Number(doc.total || 0)
+  const computedPaid = Array.isArray(doc.payments) && doc.payments.length > 0
+    ? doc.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+    : Number(doc.totalPaid || 0)
+  const computedBalance = Math.max(0, total - computedPaid)
 
   const row = (label, value, { color = CLR.mid, prefix = '', bold = false } = {}) => (
     <div
@@ -122,9 +126,26 @@ export default function DocumentTotalsSection({
 
         {showAdvance && Number(doc.advanceAmount) > 0 && row('Advance', formatMoney(doc.advanceAmount, currency))}
 
-        {showPaidBalance && Number(doc.totalPaid) > 0 && row('Paid', formatMoney(doc.totalPaid, currency), { color: '#15803d' })}
+        {showPaidBalance && row('Total paid', formatMoney(computedPaid, currency), { color: '#15803d' })}
 
-        {showPaidBalance && Number(doc.remainingBalance) > 0 && row('Balance due', formatMoney(doc.remainingBalance, currency), { color: '#b91c1c', bold: true })}
+        {showPaidBalance && (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '8px 0 2px',
+              marginTop: '4px',
+              borderTop: `1px dashed ${CLR.border}`,
+              fontSize: '11pt',
+              fontWeight: 800,
+              color: computedBalance > 0 ? '#b91c1c' : '#15803d',
+            }}
+          >
+            <span>Balance due</span>
+            <span>{computedBalance > 0 ? formatMoney(computedBalance, currency) : `${formatMoney(0, currency)} (PAID)`}</span>
+          </div>
+        )}
       </div>
     </div>
   )

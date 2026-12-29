@@ -172,8 +172,14 @@ function documentTotalsHtml(doc, currency, { showTransport = false, showAdvance 
   if (Number(doc.tax) > 0) body += row('Tax amount', fmtMoney(doc.tax, currency));
   body += `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0 4px;margin-top:8px;border-top:2px solid #0ea5e9;font-size:12pt;font-weight:800;color:#0f172a"><span>Grand total</span><span>${fmtMoney(doc.total, currency)}</span></div>`;
   if (showAdvance && Number(doc.advanceAmount) > 0) body += row('Advance', fmtMoney(doc.advanceAmount, currency));
-  if (showPaidBalance && Number(doc.totalPaid) > 0) body += row('Paid', fmtMoney(doc.totalPaid, currency), ';color:#15803d');
-  if (showPaidBalance && Number(doc.remainingBalance) > 0) body += row('Balance due', fmtMoney(doc.remainingBalance, currency), ';font-weight:700;color:#b91c1c');
+  if (showPaidBalance) {
+    const computedPaid = Array.isArray(doc.payments) && doc.payments.length > 0
+      ? doc.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+      : Number(doc.totalPaid || 0);
+    const computedBalance = Math.max(0, Number(doc.total || 0) - computedPaid);
+    body += row('Total paid', fmtMoney(computedPaid, currency), ';color:#15803d;font-weight:600');
+    body += `<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0 2px;margin-top:4px;border-top:1px dashed #cbd5e1;font-size:11pt;font-weight:800;color:${computedBalance > 0 ? '#b91c1c' : '#15803d'}"><span>Balance due</span><span>${computedBalance > 0 ? fmtMoney(computedBalance, currency) : `${fmtMoney(0, currency)} (PAID)`}</span></div>`;
+  }
 
   return `<div style="width:300px;margin-left:auto;margin-bottom:20px;page-break-inside:avoid;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#f8fafc">
     <div style="padding:10px 14px;background:#0f172a;color:#fff;font-size:8.5pt;font-weight:700;text-transform:uppercase;letter-spacing:0.08em">Totals summary</div>
@@ -404,6 +410,33 @@ async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature =
       </div>
       ${itemsTableHtml(inv.items, currency)}
       ${documentTotalsHtml(inv, currency, { showTransport: true, showPaidBalance: true })}
+      ${Array.isArray(inv.payments) && inv.payments.length > 0 ? `
+        <div style="margin-bottom:18px;page-break-inside:avoid">
+          <p style="margin:0 0 8px;font-size:8.5pt;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.06em">Payment &amp; Advance Breakdown</p>
+          <table style="width:100%;border-collapse:collapse;font-size:9pt">
+            <thead>
+              <tr style="background:#f1f5f9">
+                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Date</th>
+                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Type</th>
+                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Method</th>
+                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Reference</th>
+                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:right;color:#475569;font-size:8pt;text-transform:uppercase">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${inv.payments.map((p) => `
+                <tr>
+                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#334155">${p.date ? new Date(p.date).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
+                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#334155">${p.isAdvance ? 'Advance' : 'Payment'}</td>
+                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#334155;text-transform:capitalize">${esc((p.method || 'cash').replace(/_/g, ' '))}</td>
+                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#64748b">${esc(p.reference || '—')}</td>
+                  <td style="border:1px solid #e2e8f0;padding:6px 10px;text-align:right;font-weight:600;color:#15803d">${fmtMoney(p.amount, currency)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
       ${inv.notes ? `<div style="margin-bottom:16px;border-top:2px solid #e2e8f0;padding-top:12px;page-break-inside:avoid"><p style="margin:0 0 8px;font-size:8.5pt;font-weight:700;color:#94a3b8;text-transform:uppercase">Notes</p><p style="margin:0;white-space:pre-wrap;color:#475569;font-size:9pt;line-height:1.65">${esc(inv.notes)}</p></div>` : ''}
       ${termsBlockHtml(inv)}
       ${signaturesHtml}

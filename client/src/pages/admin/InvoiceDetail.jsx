@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import api from '../../lib/api'
 import toast from 'react-hot-toast'
-import { FiX, FiPrinter, FiDollarSign, FiCreditCard, FiCalendar, FiClock, FiCheckCircle, FiAlertTriangle, FiFileText, FiDownload } from 'react-icons/fi'
+import { FiX, FiPrinter, FiDollarSign, FiCreditCard, FiCalendar, FiClock, FiCheckCircle, FiAlertTriangle, FiFileText, FiDownload, FiRotateCcw, FiEdit2, FiCheck } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { formatMoney } from '../../lib/currencies'
 import { printHtmlContent } from '../../lib/documentPrint'
@@ -15,11 +15,13 @@ import InvoicePreviewPanel from '../../components/documents/InvoicePreviewPanel'
 
 const STATUS_COLORS = { draft: 'badge-gray', unpaid: 'badge-yellow', partial: 'badge-blue', paid: 'badge-green', overdue: 'badge-red', cancelled: 'badge-gray' }
 
-export default function InvoiceDetail({ invoiceId, onClose }) {
+export default function InvoiceDetail({ invoiceId, initialModal = null, onClose }) {
   const qc = useQueryClient()
   const [activeTab, setActiveTab] = useState('Overview')
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [showAdvanceModal, setShowAdvanceModal] = useState(false)
+  const [editingDueDate, setEditingDueDate] = useState(false)
+  const [dueDateDraft, setDueDateDraft] = useState('')
   const { register, handleSubmit, reset, watch } = useForm({ defaultValues: { date: new Date().toISOString().split('T')[0], method: 'cash' } })
 
   const { data, isLoading } = useQuery({
@@ -27,6 +29,18 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
     queryFn: () => api.get(`/invoices/${invoiceId}`).then(r => r.data),
     enabled: !!invoiceId,
   })
+
+  useEffect(() => {
+    if (!data?.invoice || !initialModal) return
+    const remaining = Number(data.invoice.remainingBalance ?? data.invoice.total ?? 0)
+    if (initialModal === 'payment' && remaining > 0) {
+      reset({ date: new Date().toISOString().split('T')[0], method: 'cash', amount: remaining })
+      setShowPaymentModal(true)
+    } else if (initialModal === 'advance') {
+      reset({ date: new Date().toISOString().split('T')[0], method: 'cash' })
+      setShowAdvanceModal(true)
+    }
+  }, [initialModal, data?.invoice?._id, reset])
 
   const { data: bankData } = useQuery({ queryKey: ['bank-accounts'], queryFn: () => api.get('/bank-accounts').then(r => r.data) })
   const bankAccounts = bankData?.accounts || []
@@ -82,6 +96,41 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
       toast.success('Invoice cancelled')
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed to cancel'),
+  })
+
+  const revertPaymentMut = useMutation({
+    mutationFn: (paymentId) => api.delete(`/invoices/${invoiceId}/payments/${paymentId}`),
+    onSuccess: () => {
+      qc.invalidateQueries(['invoice', invoiceId])
+      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
+      invalidateFinance()
+      toast.success('Payment reverted')
+    },
+    onError: e => toast.error(e.response?.data?.message || 'Failed to revert payment'),
+  })
+
+  const revertInvoiceMut = useMutation({
+    mutationFn: (targetStatus = 'draft') => api.post(`/invoices/${invoiceId}/revert`, { targetStatus, revertPayments: true }),
+    onSuccess: (res) => {
+      qc.invalidateQueries(['invoice', invoiceId])
+      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
+      invalidateFinance()
+      toast.success(res.data?.message || 'Invoice reverted')
+    },
+    onError: e => toast.error(e.response?.data?.message || 'Failed to revert invoice'),
+  })
+
+  const updateDueDateMut = useMutation({
+    mutationFn: (newDate) => api.put(`/invoices/${invoiceId}`, { dueDate: newDate || null }),
+    onSuccess: () => {
+      qc.invalidateQueries(['invoice', invoiceId])
+      qc.invalidateQueries(['admin-invoices'])
+      setEditingDueDate(false)
+      toast.success('Due date updated')
+    },
+    onError: e => toast.error(e.response?.data?.message || 'Failed to update due date'),
   })
 
   if (!invoiceId) return null
@@ -199,12 +248,22 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
             </div>
             {/* Desktop-only action buttons — hidden on mobile (shown in sticky footer instead) */}
             <div className="hidden sm:flex items-center gap-2 flex-wrap shrink-0">
+              {(inv?.status !== 'draft' || Number(inv?.totalPaid) > 0) && (
+                <button
+                  type="button"
+                  onClick={() => { if (window.confirm('Revert this invoice to Draft? Any recorded payments will be reversed.')) revertInvoiceMut.mutate('draft') }}
+                  disabled={revertInvoiceMut.isPending}
+                  className="btn-outline border-amber-300/50 text-amber-100 hover:bg-amber-500/20 btn-sm shrink-0 whitespace-nowrap"
+                >
+                  <FiRotateCcw size={13}/> Revert
+                </button>
+              )}
               {inv?.status !== 'cancelled' && (
                 <button
                   type="button"
                   onClick={() => { if (window.confirm('Cancel this invoice? It will be excluded from revenue and reports.')) cancelMut.mutate() }}
                   disabled={cancelMut.isPending}
-                  className="btn-outline border-amber-300/50 text-amber-100 hover:bg-amber-500/20 btn-sm shrink-0 whitespace-nowrap"
+                  className="btn-outline border-red-300/50 text-red-100 hover:bg-red-500/20 btn-sm shrink-0 whitespace-nowrap"
                 >
                   Cancel
                 </button>
@@ -230,6 +289,37 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
           
           {activeTab === 'Overview' && (
             <div className="space-y-6">
+              {/* Quick Payment Actions */}
+              {inv?.status !== 'cancelled' && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border shadow-sm">
+                  <div>
+                    <p className="text-sm font-bold text-slate-800">Payment Actions</p>
+                    <p className="text-xs text-slate-500">
+                      {inv?.remainingBalance > 0
+                        ? `Remaining balance due: ${cur} ${(inv.remainingBalance || 0).toLocaleString()}`
+                        : 'This invoice is fully paid.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { reset({ date: new Date().toISOString().split('T')[0], method: 'cash' }); setShowAdvanceModal(true) }}
+                      className="btn-outline btn-sm"
+                    >
+                      <FiDollarSign size={14}/> Record Advance
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { reset({ date: new Date().toISOString().split('T')[0], method: 'cash', amount: inv?.remainingBalance || 0 }); setShowPaymentModal(true) }}
+                      disabled={!inv?.remainingBalance || inv.remainingBalance <= 0}
+                      className="btn-primary bg-emerald-600 hover:bg-emerald-700 text-white btn-sm"
+                    >
+                      <FiCreditCard size={14}/> Mark / Record Payment
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Financial Summary */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-white p-4 sm:p-5 rounded-2xl border shadow-sm flex sm:block justify-between items-center">
@@ -252,7 +342,53 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
                 <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x">
                   <div className="p-5 space-y-4">
                     <div><p className="text-xs text-slate-400 mb-0.5">Invoice Date</p><p className="font-medium text-slate-800">{new Date(inv?.invoiceDate).toLocaleDateString('en-LK')}</p></div>
-                    <div><p className="text-xs text-slate-400 mb-0.5">Due Date</p><p className={`font-medium ${isOverdue ? 'text-red-600 font-bold' : 'text-slate-800'}`}>{inv?.dueDate ? new Date(inv?.dueDate).toLocaleDateString('en-LK') : 'N/A'}</p></div>
+                    <div>
+                      <p className="text-xs text-slate-400 mb-0.5">Due Date</p>
+                      {editingDueDate ? (
+                        <div className="flex items-center gap-2 mt-1">
+                          <input
+                            type="date"
+                            value={dueDateDraft}
+                            onChange={(e) => setDueDateDraft(e.target.value)}
+                            className="form-input py-1 px-2 text-sm w-auto"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateDueDateMut.mutate(dueDateDraft)}
+                            disabled={updateDueDateMut.isPending}
+                            className="p-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700"
+                            title="Save due date"
+                          >
+                            <FiCheck size={14}/>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingDueDate(false)}
+                            className="p-1.5 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200"
+                            title="Cancel"
+                          >
+                            <FiX size={14}/>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <p className={`font-medium ${isOverdue ? 'text-red-600 font-bold' : 'text-slate-800'}`}>
+                            {inv?.dueDate ? new Date(inv?.dueDate).toLocaleDateString('en-LK') : 'N/A'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDueDateDraft(inv?.dueDate ? new Date(inv.dueDate).toISOString().split('T')[0] : '')
+                              setEditingDueDate(true)
+                            }}
+                            className="p-1 text-slate-400 hover:text-primary hover:bg-slate-100 rounded"
+                            title="Change due date"
+                          >
+                            <FiEdit2 size={13}/>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     {inv?.invoiceNo && <div><p className="text-xs text-slate-400 mb-0.5">Invoice No.</p><p className="font-medium text-secondary font-mono">{inv.invoiceNo}</p></div>}
                   </div>
                   <div className="p-5 space-y-4">
@@ -322,8 +458,8 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
           {activeTab === 'Payments & Advances' && (
             <div className="space-y-6">
               <div className="flex gap-2 sm:justify-end overflow-x-auto hide-scrollbar pb-2">
-                <button onClick={() => { setShowAdvanceModal(true); reset() }} className="btn-outline btn-sm shrink-0 whitespace-nowrap"><FiDollarSign size={14}/> Record Advance</button>
-                <button onClick={() => { setShowPaymentModal(true); reset() }} disabled={inv?.remainingBalance === 0} className="btn-primary btn-sm shrink-0 whitespace-nowrap"><FiCreditCard size={14}/> Record Payment</button>
+                <button onClick={() => { reset({ date: new Date().toISOString().split('T')[0], method: 'cash' }); setShowAdvanceModal(true) }} className="btn-outline btn-sm shrink-0 whitespace-nowrap"><FiDollarSign size={14}/> Record Advance</button>
+                <button onClick={() => { reset({ date: new Date().toISOString().split('T')[0], method: 'cash', amount: inv?.remainingBalance || 0 }); setShowPaymentModal(true) }} disabled={!inv?.remainingBalance || inv.remainingBalance <= 0} className="btn-primary btn-sm shrink-0 whitespace-nowrap"><FiCreditCard size={14}/> Record Payment</button>
                 <button type="button" onClick={handlePrint} className="btn-outline btn-sm shrink-0 whitespace-nowrap"><FiPrinter size={14}/> Print History</button>
                 <button type="button" onClick={handlePdfPaymentHistory} className="btn-outline btn-sm shrink-0 whitespace-nowrap"><FiDownload size={14}/> PDF History</button>
               </div>
@@ -341,19 +477,33 @@ export default function InvoiceDetail({ invoiceId, onClose }) {
                         <th className="p-3 font-semibold">Reference</th>
                         <th className="p-3 font-semibold">Recorded By</th>
                         <th className="p-3 font-semibold text-right">Amount ({inv?.currency})</th>
+                        <th className="p-3 font-semibold text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {inv?.payments?.length === 0 ? (
-                        <tr><td colSpan={6} className="p-8 text-center text-slate-400">No payments recorded yet.</td></tr>
+                        <tr><td colSpan={7} className="p-8 text-center text-slate-400">No payments recorded yet.</td></tr>
                       ) : inv?.payments?.map((p, i) => (
-                        <tr key={i} className="hover:bg-slate-50 transition-colors">
+                        <tr key={p._id || i} className="hover:bg-slate-50 transition-colors">
                           <td className="p-3 text-slate-600">{new Date(p.date).toLocaleDateString('en-LK')}</td>
                           <td className="p-3">{p.isAdvance ? <span className="badge badge-purple">Advance</span> : <span className="badge badge-blue">Payment</span>}</td>
                           <td className="p-3 capitalize text-slate-600">{(p.method || '').replace('_', ' ')}</td>
                           <td className="p-3 text-slate-500 text-xs font-mono">{p.reference || '-'}</td>
                           <td className="p-3 text-slate-600">{p.recordedBy?.name || 'System'}</td>
                           <td className="p-3 text-right font-bold text-slate-800">{p.amount?.toLocaleString()}</td>
+                          <td className="p-3 text-right">
+                            {p._id && (
+                              <button
+                                type="button"
+                                onClick={() => { if (window.confirm(`Revert this ${p.isAdvance ? 'advance' : 'payment'} of ${cur} ${Number(p.amount || 0).toLocaleString()}?`)) revertPaymentMut.mutate(p._id) }}
+                                disabled={revertPaymentMut.isPending}
+                                className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg inline-flex items-center gap-1 text-xs font-semibold"
+                                title="Revert payment"
+                              >
+                                <FiRotateCcw size={13}/> Revert
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

@@ -283,7 +283,7 @@ exports.updateInvoice = async (req, res, next) => {
         ...(paymentTerms !== undefined ? { paymentTerms } : {}),
         ...(currency !== undefined ? { currency } : {}),
         ...(exchangeRateToLKR !== undefined ? { exchangeRateToLKR: fx } : {}),
-        ...(dueDate !== undefined ? { dueDate: dueDate || existing.dueDate } : {}),
+        ...(dueDate !== undefined ? { dueDate: dueDate ? dueDate : null } : {}),
         ...(invoiceDate !== undefined ? { invoiceDate: invoiceDate || existing.invoiceDate } : {}),
         ...(branch !== undefined ? { branch: branch || null } : {}),
         ...(project !== undefined ? { project: project || null } : {}),
@@ -293,11 +293,12 @@ exports.updateInvoice = async (req, res, next) => {
         ...(req.body.transportCharge !== undefined ? { transportCharge: Number(req.body.transportCharge) } : {}),
         ...(req.body.paymentMethod !== undefined ? { paymentMethod: req.body.paymentMethod } : {}),
         ...(req.body.paymentMethodCustom !== undefined ? { paymentMethodCustom: req.body.paymentMethodCustom } : {}),
-        ...(req.body.bankAccount !== undefined ? { bankAccount: req.body.bankAccount } : {}),
+        ...(req.body.bankAccount !== undefined ? { bankAccount: req.body.bankAccount || null } : {}),
         ...(req.body.bankBranch !== undefined ? { bankBranch: req.body.bankBranch } : {}),
         ...(req.body.terms !== undefined ? { terms: req.body.terms } : {}),
       };
       if (status !== undefined && status !== existing.status) {
+        if (status !== 'paid') paidMeta.paidAt = null;
         await createAuditLog({
           user: req.user,
           action: 'update',
@@ -314,6 +315,9 @@ exports.updateInvoice = async (req, res, next) => {
       return res.json({ success: true, invoice: refreshed });
     }
 
+    const totalPaid = (existing.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const totalAdvances = (existing.payments || []).filter((p) => p.isAdvance).reduce((s, p) => s + Number(p.amount || 0), 0);
+
     let updates = {
       ...(notes !== undefined && { notes }),
       ...(paymentTerms !== undefined && { paymentTerms }),
@@ -321,8 +325,8 @@ exports.updateInvoice = async (req, res, next) => {
       exchangeRateToLKR: exchangeRateToLKR !== undefined
         ? (Number(exchangeRateToLKR) > 0 ? Number(exchangeRateToLKR) : 1)
         : (existing.exchangeRateToLKR != null ? existing.exchangeRateToLKR : 1),
-      dueDate: dueDate !== undefined ? dueDate : existing.dueDate,
-      invoiceDate: invoiceDate !== undefined ? invoiceDate : existing.invoiceDate,
+      dueDate: dueDate !== undefined ? (dueDate ? dueDate : null) : existing.dueDate,
+      invoiceDate: invoiceDate !== undefined ? (invoiceDate || existing.invoiceDate) : existing.invoiceDate,
       client: client !== undefined ? client : existing.client,
       project: project !== undefined ? (project || null) : existing.project,
       branch: branch !== undefined ? (branch || null) : existing.branch,
@@ -332,25 +336,46 @@ exports.updateInvoice = async (req, res, next) => {
       ...(req.body.transportCharge !== undefined ? { transportCharge: Number(req.body.transportCharge) } : {}),
       ...(req.body.paymentMethod !== undefined ? { paymentMethod: req.body.paymentMethod } : {}),
       ...(req.body.paymentMethodCustom !== undefined ? { paymentMethodCustom: req.body.paymentMethodCustom } : {}),
-      ...(req.body.bankAccount !== undefined ? { bankAccount: req.body.bankAccount } : {}),
+      ...(req.body.bankAccount !== undefined ? { bankAccount: req.body.bankAccount || null } : {}),
       ...(req.body.bankBranch !== undefined ? { bankBranch: req.body.bankBranch } : {}),
       ...(req.body.terms !== undefined ? { terms: req.body.terms } : {}),
     };
 
-    if (items) {
-      const globalDiscountType = req.body.globalDiscountType !== undefined ? req.body.globalDiscountType : (existing.globalDiscountType || 'fixed');
-      const globalDiscountVal = req.body.globalDiscountValue !== undefined ? Number(req.body.globalDiscountValue) : (existing.globalDiscountValue || 0);
-      const transportCharge = req.body.transportCharge !== undefined
-        ? Number(req.body.transportCharge)
-        : Number(existing.transportCharge || 0);
-      const { items: calcedItems, subtotal, discountTotal, tax, total: baseTotal } = calcItems(items, taxRate ?? existing.taxRate, globalDiscountVal, globalDiscountType);
-      const total = parseFloat((baseTotal + transportCharge).toFixed(2));
-      updates = { ...updates, items: calcedItems, subtotal, globalDiscountType, globalDiscountValue: globalDiscountVal, discountTotal, tax, taxRate: Number(taxRate ?? existing.taxRate), transportCharge, total };
-    }
+    const effectiveTotal = (() => {
+      if (items) {
+        const globalDiscountType = req.body.globalDiscountType !== undefined ? req.body.globalDiscountType : (existing.globalDiscountType || 'fixed');
+        const globalDiscountVal = req.body.globalDiscountValue !== undefined ? Number(req.body.globalDiscountValue) : (existing.globalDiscountValue || 0);
+        const transportCharge = req.body.transportCharge !== undefined
+          ? Number(req.body.transportCharge)
+          : Number(existing.transportCharge || 0);
+        const { items: calcedItems, subtotal, discountTotal, tax, total: baseTotal } = calcItems(items, taxRate ?? existing.taxRate, globalDiscountVal, globalDiscountType);
+        const total = parseFloat((baseTotal + transportCharge).toFixed(2));
+        updates = {
+          ...updates,
+          items: calcedItems,
+          subtotal,
+          globalDiscountType,
+          globalDiscountValue: globalDiscountVal,
+          discountTotal,
+          tax,
+          taxRate: Number(taxRate ?? existing.taxRate),
+          transportCharge,
+          total,
+          totalPaid,
+          totalAdvances,
+          remainingBalance: Math.max(0, parseFloat((total - totalPaid).toFixed(2))),
+        };
+        return total;
+      }
+      updates.totalPaid = totalPaid;
+      updates.totalAdvances = totalAdvances;
+      updates.remainingBalance = Math.max(0, parseFloat((Number(existing.total || 0) - totalPaid).toFixed(2)));
+      return Number(existing.total || 0);
+    })();
 
     if (status !== undefined && status !== existing.status) {
       updates.status = status;
-      if (status === 'cancelled') {
+      if (status === 'cancelled' || status === 'draft' || status === 'unpaid') {
         updates.paidAt = null;
       }
       await createAuditLog({
@@ -363,6 +388,11 @@ exports.updateInvoice = async (req, res, next) => {
       });
     } else if (status !== undefined) {
       updates.status = status;
+    } else if (dueDate !== undefined && existing.status === 'overdue' && updates.dueDate) {
+      // If due date is extended into the future on an overdue invoice, restore unpaid/partial
+      if (new Date(updates.dueDate) >= new Date()) {
+        updates.status = totalPaid > 0 && totalPaid < effectiveTotal ? 'partial' : 'unpaid';
+      }
     }
 
     const invoice = await Invoice.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true })
@@ -380,11 +410,23 @@ exports.recordPayment = async (req, res, next) => {
     const { amount, date, method, reference, notes } = req.body;
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
-    if (invoice.remainingBalance <= 0) return res.status(400).json({ success: false, message: 'Invoice already fully paid' });
 
-    const payAmt = Math.min(Number(amount), invoice.remainingBalance);
-    const bankAccount = req.body.bankAccount;
-    
+    const currentPaid = (invoice.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+    const currentBalance = Math.max(0, parseFloat((Number(invoice.total || 0) - currentPaid).toFixed(2)));
+    if (currentBalance <= 0) return res.status(400).json({ success: false, message: 'Invoice already fully paid' });
+
+    const requestedAmt = Number(amount);
+    if (!Number.isFinite(requestedAmt) || requestedAmt <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid payment amount greater than 0 is required' });
+    }
+
+    const payAmt = Math.min(requestedAmt, currentBalance);
+    const bankAccount = req.body.bankAccount || undefined;
+
+    if (invoice.status === 'draft' || invoice.status === 'cancelled') {
+      invoice.status = 'unpaid';
+    }
+
     invoice.payments.push({
       amount: payAmt, date: date || new Date(),
       method: method || 'cash', reference, notes, bankAccount,
@@ -458,8 +500,15 @@ exports.recordAdvance = async (req, res, next) => {
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
 
-    const bankAccount = req.body.bankAccount;
+    const bankAccount = req.body.bankAccount || undefined;
     const payAmt = Number(amount);
+    if (!Number.isFinite(payAmt) || payAmt <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid advance amount greater than 0 is required' });
+    }
+
+    if (invoice.status === 'draft' || invoice.status === 'cancelled') {
+      invoice.status = 'unpaid';
+    }
 
     invoice.payments.push({
       amount: payAmt, date: date || new Date(),
@@ -518,6 +567,142 @@ exports.recordAdvance = async (req, res, next) => {
     await syncProjectsForInvoice(invoice._id);
 
     res.json({ success: true, invoice: populated });
+  } catch (err) { next(err); }
+};
+
+// ─── REVERT SINGLE PAYMENT / ADVANCE ──────────────────────────────────────────
+exports.revertPayment = async (req, res, next) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
+
+    const payment = invoice.payments.id(req.params.paymentId);
+    if (!payment) return res.status(404).json({ success: false, message: 'Payment entry not found' });
+
+    const removedSnap = {
+      _id: String(payment._id),
+      amount: Number(payment.amount || 0),
+      method: payment.method,
+      date: payment.date,
+      isAdvance: Boolean(payment.isAdvance),
+      bankAccount: payment.bankAccount,
+    };
+
+    if (payment.bankAccount && isLedgerBankMethod(payment.method)) {
+      await appendBankTransaction(payment.bankAccount, {
+        type: 'withdrawal',
+        amount: removedSnap.amount,
+        description: `Reversal: ${removedSnap.isAdvance ? 'Advance' : 'Payment'} on ${invoice.invoiceNo}`,
+        date: new Date(),
+        reference: `rev-pay-${payment._id}`,
+        moduleSource: 'invoices',
+        sourceType: 'payment_revert',
+        sourceId: invoice._id,
+        recordedBy: req.user._id,
+        paymentMethod: payment.method,
+      });
+    }
+
+    // Remove matching FinanceEntry if logged
+    const FinanceEntry = require('../models/FinanceEntry');
+    const kind = removedSnap.isAdvance ? 'Advance' : 'Payment';
+    const paidAt = removedSnap.date ? new Date(removedSnap.date) : new Date();
+    const dayStart = new Date(paidAt);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(paidAt);
+    dayEnd.setHours(23, 59, 59, 999);
+    await FinanceEntry.deleteOne({
+      type: 'income',
+      category: 'Invoices',
+      title: `Invoice ${kind}: ${invoice.invoiceNo}`,
+      amount: removedSnap.amount,
+      date: { $gte: dayStart, $lte: dayEnd },
+    }).catch(() => {});
+
+    invoice.payments.pull(req.params.paymentId);
+    if (invoice.status === 'paid') {
+      invoice.status = 'unpaid';
+    }
+    invoice.paidAt = null;
+    await invoice.save(); // recalculates totalPaid, totalAdvances, remainingBalance, and status
+
+    await createAuditLog({
+      user: req.user,
+      action: 'update',
+      module: 'invoices',
+      entityId: invoice._id,
+      entityName: invoice.invoiceNo,
+      description: `Reverted ${kind.toLowerCase()} of ${invoice.currency || 'LKR'} ${removedSnap.amount.toLocaleString()} on ${invoice.invoiceNo}`,
+      changes: { before: removedSnap, after: null },
+      severity: 'warning',
+    });
+
+    await syncProjectsForInvoice(invoice._id);
+    const populated = await Invoice.findById(invoice._id).populate(POPULATE_INVOICE);
+    res.json({ success: true, message: 'Payment reverted', invoice: populated });
+  } catch (err) { next(err); }
+};
+
+// ─── REVERT INVOICE (reset status & reverse payments) ─────────────────────────
+exports.revertInvoice = async (req, res, next) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
+
+    const targetStatus = ['draft', 'unpaid'].includes(req.body?.targetStatus)
+      ? req.body.targetStatus
+      : 'draft';
+    const revertPayments = req.body?.revertPayments !== false;
+
+    const beforeSnapshot = {
+      status: invoice.status,
+      totalPaid: invoice.totalPaid,
+      remainingBalance: invoice.remainingBalance,
+      paymentsCount: (invoice.payments || []).length,
+    };
+
+    if (revertPayments && (invoice.payments || []).length > 0) {
+      for (const p of invoice.payments) {
+        if (p.bankAccount && isLedgerBankMethod(p.method)) {
+          await appendBankTransaction(p.bankAccount, {
+            type: 'withdrawal',
+            amount: p.amount,
+            description: `Reversal: reverted invoice ${invoice.invoiceNo}`,
+            date: new Date(),
+            reference: `rev-inv-${invoice._id}`,
+            moduleSource: 'invoices',
+            sourceType: 'invoice_revert',
+            sourceId: invoice._id,
+            recordedBy: req.user._id,
+            paymentMethod: p.method,
+          });
+        }
+      }
+      await deleteInvoiceFinanceEntries(invoice.invoiceNo);
+      invoice.payments = [];
+      invoice.totalPaid = 0;
+      invoice.totalAdvances = 0;
+      invoice.remainingBalance = Number(invoice.total || 0);
+    }
+
+    invoice.paidAt = null;
+    invoice.status = targetStatus;
+    await invoice.save();
+
+    await createAuditLog({
+      user: req.user,
+      action: 'update',
+      module: 'invoices',
+      entityId: invoice._id,
+      entityName: invoice.invoiceNo,
+      description: `Reverted invoice ${invoice.invoiceNo} from "${beforeSnapshot.status}" to "${targetStatus}"`,
+      changes: { before: beforeSnapshot, after: { status: invoice.status, totalPaid: invoice.totalPaid, remainingBalance: invoice.remainingBalance } },
+      severity: 'warning',
+    });
+
+    await syncProjectsForInvoice(invoice._id);
+    const populated = await Invoice.findById(invoice._id).populate(POPULATE_INVOICE);
+    res.json({ success: true, message: `Invoice reverted to ${targetStatus}`, invoice: populated });
   } catch (err) { next(err); }
 };
 
@@ -603,6 +788,7 @@ exports.sendInvoice = async (req, res, next) => {
       .populate('client', 'name email phone')
       .populate('project', 'title')
       .populate('quotationRef', 'quotationNo')
+      .populate('payments.recordedBy', 'name')
       .populate('bankAccount', 'bankName accountNumber branchName');
     if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
 
@@ -680,6 +866,7 @@ exports.downloadInvoicePdf = async (req, res, next) => {
       .populate('client', 'name email phone')
       .populate('project', 'title')
       .populate('quotationRef', 'quotationNo')
+      .populate('payments.recordedBy', 'name')
       .populate('bankAccount', 'bankName accountNumber branchName');
     if (!invoice) return res.status(404).json({ success: false, message: 'Not found' });
 

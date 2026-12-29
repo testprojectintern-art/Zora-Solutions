@@ -254,6 +254,47 @@ export default function InvoicePrintBody({
         showPaidBalance
       />
 
+      {/* ── Payment & Advance Breakdown ── */}
+      {Array.isArray(inv.payments) && inv.payments.length > 0 && (
+        <div style={{ marginBottom: '18px', pageBreakInside: 'avoid' }}>
+          <h4 style={{ margin: '0 0 8px', fontSize: '8.5pt', fontWeight: 700, color: CLR.dark, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Payment &amp; Advance Breakdown
+          </h4>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
+            <thead>
+              <tr style={{ background: '#f1f5f9' }}>
+                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Date</th>
+                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Type</th>
+                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Method</th>
+                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Reference</th>
+                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'right', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {inv.payments.map((p, idx) => (
+                <tr key={p._id || idx}>
+                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.mid }}>
+                    {p.date ? new Date(p.date).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                  </td>
+                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.mid }}>
+                    {p.isAdvance ? 'Advance' : 'Payment'}
+                  </td>
+                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.mid, textTransform: 'capitalize' }}>
+                    {(p.method || 'cash').replace(/_/g, ' ')}
+                  </td>
+                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.light }}>
+                    {p.reference || '—'}
+                  </td>
+                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'right', fontWeight: 600, color: '#15803d' }}>
+                    {formatMoney(p.amount || 0, currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* ── Notes ── */}
       {inv.notes && (
         <div style={{ marginTop: '16px', padding: '12px 16px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}`, pageBreakInside: 'avoid' }}>

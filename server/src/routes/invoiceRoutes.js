@@ -2,7 +2,8 @@ const express = require('express');
 const router  = express.Router();
 const {
   getInvoices, getInvoice, createInvoice, updateInvoice, deleteInvoice,
-  recordPayment, recordAdvance, sendInvoice, downloadInvoicePdf,
+  recordPayment, recordAdvance, revertPayment, revertInvoice,
+  sendInvoice, downloadInvoicePdf,
   initiatePayment, payhereCallback, getPaymentHistory,
 } = require('../controllers/invoiceController');
 const { protect, authorize } = require('../middleware/auth');
@@ -23,8 +24,10 @@ router.post('/:id/send', protect, authorize('admin', 'manager'), sendInvoice);
 router.put('/:id', protect, authorize('admin', 'manager'), updateInvoice);
 router.delete('/:id', protect, authorize('admin', 'manager'), deleteInvoice);
 
-// Payment actions on invoice
-router.post('/:id/payments',  protect, authorize('admin', 'manager'), recordPayment);
-router.post('/:id/advances',  protect, authorize('admin', 'manager'), recordAdvance);
+// Payment & revert actions on invoice
+router.post('/:id/payments',               protect, authorize('admin', 'manager'), recordPayment);
+router.post('/:id/advances',               protect, authorize('admin', 'manager'), recordAdvance);
+router.delete('/:id/payments/:paymentId',  protect, authorize('admin', 'manager'), revertPayment);
+router.post('/:id/revert',                 protect, authorize('admin', 'manager'), revertInvoice);
 
 module.exports = router;

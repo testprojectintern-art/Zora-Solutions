@@ -6,7 +6,7 @@ import { useForm, useFieldArray } from 'react-hook-form'
 import { motion, AnimatePresence } from 'framer-motion'
 import api from '../../lib/api'
 import toast from 'react-hot-toast'
-import { FiPlus, FiX, FiCreditCard, FiSearch, FiEdit2, FiTrash2, FiSend, FiEye, FiFileText, FiRefreshCw, FiExternalLink } from 'react-icons/fi'
+import { FiPlus, FiX, FiCreditCard, FiSearch, FiEdit2, FiTrash2, FiSend, FiEye, FiFileText, FiRefreshCw, FiExternalLink, FiDollarSign, FiDownload, FiRotateCcw } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import InvoiceDetail from './InvoiceDetail'
 import InvoicePreviewPanel from '../../components/documents/InvoicePreviewPanel'
@@ -34,6 +34,9 @@ export default function AdminInvoices() {
   const [editing, setEditing] = useState(null)
   const [mobileTab, setMobileTab] = useState('form')
   const [viewInvoiceId, setViewInvoiceId] = useState(null)
+  const [viewInitialModal, setViewInitialModal] = useState(null)
+  const [revertTarget, setRevertTarget] = useState(null)
+  const [revertStatus, setRevertStatus] = useState('draft')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [startDate, setStartDate] = useState('')
@@ -162,15 +165,6 @@ export default function AdminInvoices() {
     return [...names].sort((a, b) => a.localeCompare(b))
   }, [banks])
 
-  useEffect(() => {
-    if (!watchedProject) return
-    const pr = projects.find((p) => String(p._id) === String(watchedProject))
-    if (pr?.deadline) {
-      const d = new Date(pr.deadline).toISOString().split('T')[0]
-      setValue('dueDate', d, { shouldDirty: false })
-    }
-  }, [watchedProject, projects, setValue])
-
   const openSavedInvoicePreview = async (invoice) => {
     if (!invoice?._id) return
     closeModal()
@@ -275,6 +269,19 @@ export default function AdminInvoices() {
       setDeletePending(null)
     },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
+  })
+
+  const revertMut = useMutation({
+    mutationFn: ({ id, targetStatus }) => api.post(`/invoices/${id}/revert`, { targetStatus, revertPayments: true }),
+    onSuccess: (res) => {
+      qc.invalidateQueries(['admin-invoices'])
+      qc.invalidateQueries({ queryKey: ['finance-overview'] })
+      qc.invalidateQueries({ queryKey: ['finance-entries-category'] })
+      qc.invalidateQueries({ queryKey: ['bank-accounts'] })
+      toast.success(res.data?.message || 'Invoice reverted')
+      setRevertTarget(null)
+    },
+    onError: e => toast.error(e.response?.data?.message || 'Failed to revert invoice'),
   })
 
   // When quotation is selected, auto-fill items and client
@@ -427,7 +434,7 @@ export default function AdminInvoices() {
         notes: d.notes,
         paymentTerms: d.paymentTerms,
         invoiceDate: d.invoiceDate,
-        dueDate: d.dueDate || undefined,
+        dueDate: d.dueDate || null,
         branch: d.branch || undefined,
         project: d.project || undefined,
         currency: d.currency,
@@ -624,14 +631,26 @@ export default function AdminInvoices() {
               <span className={`badge uppercase shrink-0 ${STATUS_COLORS[inv.status] || 'badge-gray'}`}>{inv.status}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="font-bold text-primary text-base">{inv.currency || 'LKR'} {inv.total?.toLocaleString()}</span>
+              <div>
+                <span className="font-bold text-primary text-base">{inv.currency || 'LKR'} {inv.total?.toLocaleString()}</span>
+                {Number(inv.remainingBalance ?? inv.total) > 0 && inv.status !== 'paid' && (
+                  <p className="text-[11px] font-semibold text-amber-600">Bal: {inv.currency || 'LKR'} {Number(inv.remainingBalance ?? inv.total).toLocaleString()}</p>
+                )}
+              </div>
               <span className="text-xs text-slate-400">{inv.dueDate ? `Due: ${new Date(inv.dueDate).toLocaleDateString('en-LK')}` : ''}</span>
             </div>
             <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
-              <button onClick={() => setViewInvoiceId(inv._id)} className="flex-1 btn-ghost btn-sm justify-center text-xs"><FiEye size={13}/> Details</button>
+              {inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                <button type="button" onClick={() => { setViewInitialModal('payment'); setViewInvoiceId(inv._id) }} className="flex-1 btn-ghost btn-sm justify-center text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 font-semibold"><FiDollarSign size={13}/> Mark Paid</button>
+              )}
+              <button onClick={() => { setViewInitialModal(null); setViewInvoiceId(inv._id) }} className="flex-1 btn-ghost btn-sm justify-center text-xs"><FiEye size={13}/> Details</button>
+              <button type="button" onClick={() => downloadPdf(inv._id, inv.invoiceNo)} className="flex-1 btn-ghost btn-sm justify-center text-xs text-blue-600 hover:bg-blue-50"><FiDownload size={13}/> PDF</button>
               <button onClick={() => { setViewingInv(inv); setSendMethods({ email: true, sms: false, link: true, pdf: true }) }} className="flex-1 btn-ghost btn-sm justify-center text-xs"><FiFileText size={13}/> Preview</button>
               <button type="button" onClick={() => shareInvoiceWhatsApp(inv)} className="flex-1 btn-ghost btn-sm justify-center text-xs text-emerald-600 hover:bg-emerald-50"><FaWhatsapp size={14}/> WhatsApp</button>
               <button type="button" onClick={() => openEdit(inv)} className="flex-1 btn-ghost btn-sm justify-center text-xs"><FiEdit2 size={13}/> Edit</button>
+              {(inv.status !== 'draft' || Number(inv.totalPaid) > 0) && (
+                <button type="button" onClick={() => { setRevertStatus('draft'); setRevertTarget(inv) }} className="flex-1 btn-ghost btn-sm justify-center text-xs text-amber-600 hover:bg-amber-50"><FiRotateCcw size={13}/> Revert</button>
+              )}
               <button type="button" onClick={() => { setSendTarget(inv); setSendMethods({ email: true, sms: false, link: true, pdf: true }) }} className="flex-1 btn-ghost btn-sm justify-center text-xs"><FiSend size={13}/> Send</button>
               <button type="button" onClick={() => setDeletePending(inv)} className="flex-1 btn-ghost btn-sm justify-center text-xs text-red-500 hover:bg-red-50"><FiTrash2 size={13}/> Delete</button>
             </div>
@@ -664,15 +683,27 @@ export default function AdminInvoices() {
                 <td className="font-medium">{inv.client?.name}</td>
                 <td className="text-sm text-gray-500">{inv.serviceType || 'Other'}</td>
                 <td className="text-sm text-gray-500">{inv.branch?.name || '—'}</td>
-                <td className="font-bold text-gray-800">{inv.currency || 'LKR'} {inv.total?.toLocaleString()}</td>
+                <td>
+                  <div className="font-bold text-gray-800">{inv.currency || 'LKR'} {inv.total?.toLocaleString()}</div>
+                  {Number(inv.remainingBalance ?? inv.total) > 0 && inv.status !== 'paid' && (
+                    <div className="text-[11px] font-semibold text-amber-600">Bal: {inv.currency || 'LKR'} {Number(inv.remainingBalance ?? inv.total).toLocaleString()}</div>
+                  )}
+                </td>
                 <td className="text-sm text-gray-500">{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString('en-LK') : '—'}</td>
                 <td><span className={`badge uppercase ${STATUS_COLORS[inv.status] || 'badge-gray'}`}>{inv.status}</span></td>
                 <td>
                   <div className="flex gap-1 items-center">
-                    <button onClick={() => setViewInvoiceId(inv._id)} className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg" title="Payments & details"><FiEye size={14}/></button>
+                    {inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                      <button type="button" onClick={() => { setViewInitialModal('payment'); setViewInvoiceId(inv._id) }} className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg" title="Record / Mark Payment"><FiDollarSign size={14}/></button>
+                    )}
+                    <button onClick={() => { setViewInitialModal(null); setViewInvoiceId(inv._id) }} className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg" title="Payments & details"><FiEye size={14}/></button>
+                    <button type="button" onClick={() => downloadPdf(inv._id, inv.invoiceNo)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Download PDF with balance"><FiDownload size={13}/></button>
                     <button onClick={() => { setViewingInv(inv); setSendMethods({ email: true, sms: false, link: true, pdf: true }) }} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg" title="Document preview"><FiFileText size={13}/></button>
                     <button type="button" onClick={() => shareInvoiceWhatsApp(inv)} className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Share via WhatsApp"><FaWhatsapp size={14}/></button>
                     <button type="button" onClick={() => openEdit(inv)} className="p-1.5 text-gray-400 hover:text-secondary hover:bg-blue-50 rounded-lg" title="Edit"><FiEdit2 size={13}/></button>
+                    {(inv.status !== 'draft' || Number(inv.totalPaid) > 0) && (
+                      <button type="button" onClick={() => { setRevertStatus('draft'); setRevertTarget(inv) }} className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg" title="Revert Invoice"><FiRotateCcw size={13}/></button>
+                    )}
                     <button type="button" onClick={() => { setSendTarget(inv); setSendMethods({ email: true, sms: false, link: true, pdf: true }) }} className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Send"><FiSend size={13}/></button>
                     <button type="button" onClick={() => setDeletePending(inv)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg" title="Delete"><FiTrash2 size={13}/></button>
                   </div>
@@ -763,7 +794,19 @@ export default function AdminInvoices() {
                     </div>
                     <div>
                       <label className="form-label">Project (Optional)</label>
-                      <select {...register('project')} className="form-select">
+                      <select
+                        {...register('project')}
+                        onChange={(e) => {
+                          register('project').onChange(e)
+                          if (!editing && !watch('dueDate')) {
+                            const pr = projects.find((p) => String(p._id) === String(e.target.value))
+                            if (pr?.deadline) {
+                              setValue('dueDate', new Date(pr.deadline).toISOString().split('T')[0], { shouldDirty: false })
+                            }
+                          }
+                        }}
+                        className="form-select"
+                      >
                         <option value="">Link to project</option>
                         {projects.filter(p => !watch('client') || String(p.client?._id || p.client) === String(watch('client'))).map(p => <option key={p._id} value={p._id}>{p.title}</option>)}
                       </select>
@@ -1182,9 +1225,48 @@ export default function AdminInvoices() {
 
       <AnimatePresence>
         {viewInvoiceId && (
-          <InvoiceDetail invoiceId={viewInvoiceId} onClose={() => setViewInvoiceId(null)} />
+          <InvoiceDetail
+            invoiceId={viewInvoiceId}
+            initialModal={viewInitialModal}
+            onClose={() => { setViewInvoiceId(null); setViewInitialModal(null) }}
+          />
         )}
       </AnimatePresence>
+
+      {revertTarget && createPortal(
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[1000000]">
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
+                <FiRotateCcw className="text-amber-600" /> Revert Invoice {revertTarget.invoiceNo}
+              </h3>
+              <button type="button" onClick={() => setRevertTarget(null)} className="p-1.5 hover:bg-slate-100 rounded-lg"><FiX /></button>
+            </div>
+            <p className="text-sm text-slate-600">
+              Reverting this invoice will clear any recorded payments/advances, reverse linked bank deposits &amp; finance income entries, and reset the balance due to <strong>{revertTarget.currency || 'LKR'} {Number(revertTarget.total || 0).toLocaleString()}</strong>.
+            </p>
+            <div>
+              <label className="form-label">Revert Status To</label>
+              <select value={revertStatus} onChange={(e) => setRevertStatus(e.target.value)} className="form-select">
+                <option value="draft">Draft</option>
+                <option value="unpaid">Unpaid</option>
+              </select>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button type="button" className="btn-ghost flex-1 justify-center" onClick={() => setRevertTarget(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn-primary bg-amber-600 hover:bg-amber-700 text-white flex-1 justify-center"
+                disabled={revertMut.isPending}
+                onClick={() => revertMut.mutate({ id: revertTarget._id, targetStatus: revertStatus })}
+              >
+                {revertMut.isPending ? <span className="spinner" /> : 'Confirm Revert'}
+              </button>
+            </div>
+          </motion.div>
+        </div>,
+        document.body
+      )}
 
       <PasswordConfirmModal
         open={Boolean(deletePending)}
