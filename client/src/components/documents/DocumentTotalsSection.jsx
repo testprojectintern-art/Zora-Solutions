@@ -29,15 +29,12 @@ export default function DocumentTotalsSection({
   showTransport = false,
   showAdvance = false,
   showPaidBalance = false,
-  width = '300px',
+  width = '280px',
 }) {
   const grossSubtotal = Number(doc.subtotal || 0)
   const discountTotal = Number(doc.discountTotal || 0)
   const globalAmt = globalDiscountAmount(doc, grossSubtotal)
-  const lineDiscAmt = lineDiscountAmount(doc, grossSubtotal, discountTotal)
-  const hasGlobalDiscount =
-    globalAmt > 0 || (doc.globalDiscountType === 'percentage' && Number(doc.globalDiscountValue) > 0)
-  const hasAnyDiscount = discountTotal > 0 || hasGlobalDiscount || lineDiscAmt > 0
+  const lineDiscAmt = Math.max(0, discountTotal - globalAmt)
   const transport = Number(doc.transportCharge || 0)
   const tax = Number(doc.tax || 0)
   const total = Number(doc.total || 0)
@@ -52,11 +49,12 @@ export default function DocumentTotalsSection({
       style={{
         display: 'flex',
         justifyContent: 'space-between',
+        alignItems: 'center',
         gap: '12px',
-        padding: '6px 0',
+        padding: '5px 0',
         color,
         fontWeight: bold ? 700 : 500,
-        fontSize: bold ? '11pt' : '10pt',
+        fontSize: bold ? '10pt' : '9pt',
         borderBottom: bold ? 'none' : `1px solid ${CLR.border}`,
       }}
     >
@@ -67,83 +65,90 @@ export default function DocumentTotalsSection({
 
   return (
     <div
+      className="doc-pdf-block"
       style={{
         width,
         marginLeft: 'auto',
-        marginBottom: '20px',
         pageBreakInside: 'avoid',
         border: `1px solid ${CLR.border}`,
-        borderRadius: '10px',
+        borderRadius: '8px',
         overflow: 'hidden',
         background: CLR.bg,
+        flexShrink: 0,
       }}
     >
       <div
         style={{
-          padding: '10px 14px',
+          padding: '8px 12px',
           background: CLR.dark,
           color: '#fff',
-          fontSize: '8.5pt',
+          fontSize: '8pt',
           fontWeight: 700,
           textTransform: 'uppercase',
           letterSpacing: '0.08em',
         }}
       >
-        Totals summary
+        Totals Summary
       </div>
-      <div style={{ padding: '12px 14px' }}>
+      <div style={{ padding: '10px 12px' }}>
         {row('Subtotal', formatMoney(grossSubtotal, currency))}
 
-        {hasAnyDiscount && (
-          <>
-            {row('Discount type', discountTypeLabel(doc))}
-            {lineDiscAmt > 0 && row('Line discount', formatMoney(lineDiscAmt, currency), { color: CLR.discount, prefix: '-' })}
-            {hasGlobalDiscount && globalAmt > 0 && row('Discount amount', formatMoney(globalAmt, currency), { color: CLR.discount, prefix: '-' })}
-            {discountTotal > 0 && row('Discount total', formatMoney(discountTotal, currency), { color: CLR.discount, prefix: '-', bold: true })}
-          </>
+        {discountTotal > 0 && (
+          lineDiscAmt > 0 && globalAmt > 0 ? (
+            <>
+              {row('Line Discounts', formatMoney(lineDiscAmt, currency), { color: CLR.discount, prefix: '-' })}
+              {row(`Discount${doc.globalDiscountType === 'percentage' && Number(doc.globalDiscountValue) > 0 ? ` (${doc.globalDiscountValue}%)` : ''}`, formatMoney(globalAmt, currency), { color: CLR.discount, prefix: '-' })}
+            </>
+          ) : (
+            row(`Discount${doc.globalDiscountType === 'percentage' && Number(doc.globalDiscountValue) > 0 ? ` (${doc.globalDiscountValue}%)` : ''}`, formatMoney(discountTotal, currency), { color: CLR.discount, prefix: '-' })
+          )
         )}
 
-        {showTransport && transport > 0 && row('Transport charges', formatMoney(transport, currency))}
+        {showTransport && transport > 0 && row('Transport Charges', formatMoney(transport, currency))}
 
-        {tax > 0 && row('Tax amount', formatMoney(tax, currency))}
+        {tax > 0 && row(`Tax${Number(doc.taxRate) > 0 ? ` (${doc.taxRate}%)` : ''}`, formatMoney(tax, currency))}
 
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
+            alignItems: 'center',
             gap: '12px',
-            padding: '10px 0 4px',
-            marginTop: '8px',
+            padding: '8px 0 4px',
+            marginTop: '6px',
             borderTop: `2px solid ${CLR.accent}`,
-            fontSize: '12pt',
+            fontSize: '10.5pt',
             fontWeight: 800,
             color: CLR.dark,
           }}
         >
-          <span>Grand total</span>
-          <span>{formatMoney(total, currency)}</span>
+          <span>Grand Total</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(total, currency)}</span>
         </div>
 
         {showAdvance && Number(doc.advanceAmount) > 0 && row('Advance', formatMoney(doc.advanceAmount, currency))}
 
-        {showPaidBalance && row('Total paid', formatMoney(computedPaid, currency), { color: '#15803d' })}
+        {showPaidBalance && row('Total Paid', formatMoney(computedPaid, currency), { color: '#15803d' })}
 
         {showPaidBalance && (
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
+              alignItems: 'center',
               gap: '12px',
-              padding: '8px 0 2px',
-              marginTop: '4px',
-              borderTop: `1px dashed ${CLR.border}`,
-              fontSize: '11pt',
+              padding: '7px 8px',
+              marginTop: '6px',
+              borderRadius: '6px',
+              background: computedBalance > 0 ? '#fef2f2' : '#f0fdf4',
+              border: `1px solid ${computedBalance > 0 ? '#fecaca' : '#bbf7d0'}`,
+              fontSize: '10pt',
               fontWeight: 800,
               color: computedBalance > 0 ? '#b91c1c' : '#15803d',
             }}
           >
-            <span>Balance due</span>
-            <span>{computedBalance > 0 ? formatMoney(computedBalance, currency) : `${formatMoney(0, currency)} (PAID)`}</span>
+            <span>Balance Due</span>
+            <span style={{ whiteSpace: 'nowrap' }}>{computedBalance > 0 ? formatMoney(computedBalance, currency) : `${formatMoney(0, currency)} (PAID)`}</span>
           </div>
         )}
       </div>

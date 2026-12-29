@@ -217,15 +217,15 @@ export default function InvoicePrintBody({
       </div>
 
       {/* ── Items Table ── */}
-      <table className="doc-table" style={{ width: '100%', borderCollapse: 'collapse', margin: '0 0 20px', fontSize: '9.5pt' }}>
+      <table className="doc-table" style={{ width: '100%', borderCollapse: 'collapse', margin: '0 0 18px', fontSize: '9pt' }}>
         <thead>
           <tr>
-            <th style={{ ...thStyle, textAlign: 'center', width: '36px', borderTopLeftRadius: '6px' }}>#</th>
+            <th style={{ ...thStyle, textAlign: 'center', width: '32px', borderTopLeftRadius: '6px' }}>#</th>
             <th style={{ ...thStyle, textAlign: 'left' }}>Item Description</th>
-            <th style={{ ...thStyle, textAlign: 'center', width: '60px' }}>Qty</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '110px' }}>Unit Price</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '80px' }}>Disc.</th>
-            <th style={{ ...thStyle, textAlign: 'right', width: '120px', borderTopRightRadius: '6px' }}>Total</th>
+            <th style={{ ...thStyle, textAlign: 'center', width: '48px', whiteSpace: 'nowrap' }}>Qty</th>
+            <th style={{ ...thStyle, textAlign: 'right', width: '118px', whiteSpace: 'nowrap' }}>Unit Price</th>
+            <th style={{ ...thStyle, textAlign: 'right', width: '56px', whiteSpace: 'nowrap' }}>Disc.</th>
+            <th style={{ ...thStyle, textAlign: 'right', width: '124px', borderTopRightRadius: '6px', whiteSpace: 'nowrap' }}>Total</th>
           </tr>
         </thead>
         <tbody>
@@ -233,12 +233,12 @@ export default function InvoicePrintBody({
             <tr key={i} style={{ background: i % 2 === 1 ? '#fafbfc' : '#ffffff' }}>
               <td style={{ ...tdStyle, textAlign: 'center', color: CLR.muted, fontWeight: 600 }}>{i + 1}</td>
               <td style={{ ...tdStyle, fontWeight: 500, color: CLR.dark }}>{item.description}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', color: CLR.mid }}>{item.quantity}</td>
-              <td style={{ ...tdStyle, textAlign: 'right', color: CLR.mid }}>{formatMoney(item.unitPrice || 0, currency)}</td>
-              <td style={{ ...tdStyle, textAlign: 'right', color: item.discount > 0 ? '#b91c1c' : CLR.muted }}>
+              <td style={{ ...tdStyle, textAlign: 'center', color: CLR.mid, whiteSpace: 'nowrap' }}>{item.quantity}</td>
+              <td style={{ ...tdStyle, textAlign: 'right', color: CLR.mid, whiteSpace: 'nowrap' }}>{formatMoney(item.unitPrice || 0, currency)}</td>
+              <td style={{ ...tdStyle, textAlign: 'right', color: item.discount > 0 ? '#b91c1c' : CLR.muted, whiteSpace: 'nowrap' }}>
                 {item.discount > 0 ? `${item.discount}%` : '—'}
               </td>
-              <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: CLR.dark }}>
+              <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: CLR.dark, whiteSpace: 'nowrap' }}>
                 {formatMoney(item.total || 0, currency)}
               </td>
             </tr>
@@ -246,62 +246,60 @@ export default function InvoicePrintBody({
         </tbody>
       </table>
 
-      {/* ── Totals Section ── */}
-      <DocumentTotalsSection
-        doc={inv}
-        currency={currency}
-        showTransport
-        showPaidBalance
-      />
+      {/* ── Side-by-side Payment History / Notes + Totals Summary ── */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', marginBottom: '16px' }}>
+        <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {Array.isArray(inv.payments) && inv.payments.length > 0 && (
+            <div className="doc-pdf-block" style={{ pageBreakInside: 'avoid', border: `1px solid ${CLR.border}`, borderRadius: '8px', overflow: 'hidden', background: '#ffffff' }}>
+              <div style={{ padding: '8px 12px', background: '#f1f5f9', borderBottom: `1px solid ${CLR.border}` }}>
+                <h4 style={{ margin: 0, fontSize: '8pt', fontWeight: 700, color: CLR.dark, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Payment &amp; Advance History
+                </h4>
+              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '8.5pt' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: `1px solid ${CLR.border}` }}>
+                    <th style={{ padding: '6px 8px', textAlign: 'left', color: CLR.light, fontSize: '7.5pt', textTransform: 'uppercase' }}>Date</th>
+                    <th style={{ padding: '6px 8px', textAlign: 'left', color: CLR.light, fontSize: '7.5pt', textTransform: 'uppercase' }}>Type / Method</th>
+                    <th style={{ padding: '6px 8px', textAlign: 'right', color: CLR.light, fontSize: '7.5pt', textTransform: 'uppercase' }}>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inv.payments.map((p, idx) => (
+                    <tr key={p._id || idx} style={{ borderBottom: `1px solid #f1f5f9` }}>
+                      <td style={{ padding: '6px 8px', color: CLR.mid, whiteSpace: 'nowrap' }}>
+                        {p.date ? new Date(p.date).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                      </td>
+                      <td style={{ padding: '6px 8px', color: CLR.mid }}>
+                        {p.isAdvance ? 'Advance' : 'Payment'} · <span style={{ textTransform: 'capitalize' }}>{(p.method || 'cash').replace(/_/g, ' ')}</span>
+                        {p.reference && <div style={{ fontSize: '7.5pt', color: CLR.light }}>Ref: {p.reference}</div>}
+                      </td>
+                      <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, color: '#15803d', whiteSpace: 'nowrap' }}>
+                        {formatMoney(p.amount || 0, currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-      {/* ── Payment & Advance Breakdown ── */}
-      {Array.isArray(inv.payments) && inv.payments.length > 0 && (
-        <div style={{ marginBottom: '18px', pageBreakInside: 'avoid' }}>
-          <h4 style={{ margin: '0 0 8px', fontSize: '8.5pt', fontWeight: 700, color: CLR.dark, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Payment &amp; Advance Breakdown
-          </h4>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
-            <thead>
-              <tr style={{ background: '#f1f5f9' }}>
-                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Date</th>
-                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Type</th>
-                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Method</th>
-                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'left', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Reference</th>
-                <th style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'right', color: CLR.mid, fontSize: '8pt', textTransform: 'uppercase' }}>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {inv.payments.map((p, idx) => (
-                <tr key={p._id || idx}>
-                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.mid }}>
-                    {p.date ? new Date(p.date).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
-                  </td>
-                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.mid }}>
-                    {p.isAdvance ? 'Advance' : 'Payment'}
-                  </td>
-                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.mid, textTransform: 'capitalize' }}>
-                    {(p.method || 'cash').replace(/_/g, ' ')}
-                  </td>
-                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', color: CLR.light }}>
-                    {p.reference || '—'}
-                  </td>
-                  <td style={{ border: `1px solid ${CLR.border}`, padding: '6px 10px', textAlign: 'right', fontWeight: 600, color: '#15803d' }}>
-                    {formatMoney(p.amount || 0, currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {inv.notes && (
+            <div className="doc-pdf-block" style={{ padding: '10px 14px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}`, pageBreakInside: 'avoid' }}>
+              <h4 style={{ margin: '0 0 4px', fontSize: '8pt', fontWeight: 700, color: CLR.light, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Notes / Instructions</h4>
+              <p style={{ margin: 0, fontSize: '8.5pt', lineHeight: 1.5, color: CLR.mid, whiteSpace: 'pre-wrap' }}>{inv.notes}</p>
+            </div>
+          )}
         </div>
-      )}
 
-      {/* ── Notes ── */}
-      {inv.notes && (
-        <div style={{ marginTop: '16px', padding: '12px 16px', background: CLR.bg, borderRadius: '8px', border: `1px solid ${CLR.border}`, pageBreakInside: 'avoid' }}>
-          <h4 style={{ margin: '0 0 4px', fontSize: '8pt', fontWeight: 700, color: CLR.light, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Notes / Instructions</h4>
-          <p style={{ margin: 0, fontSize: '9pt', lineHeight: 1.5, color: CLR.mid, whiteSpace: 'pre-wrap' }}>{inv.notes}</p>
-        </div>
-      )}
+        <DocumentTotalsSection
+          doc={inv}
+          currency={currency}
+          showTransport
+          showPaidBalance
+          width="275px"
+        />
+      </div>
 
       {/* ── Official Authorized Signature Block (Conditional) ── */}
       {shouldIncludeSignature && (signatoryName || signatureUrl || sealUrl) && (

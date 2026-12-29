@@ -150,40 +150,42 @@ function globalDiscountAmount(doc, grossSubtotal) {
   return val;
 }
 
-function documentTotalsHtml(doc, currency, { showTransport = false, showAdvance = false, showPaidBalance = false } = {}) {
+function documentTotalsHtml(doc, currency, { showTransport = false, showAdvance = false, showPaidBalance = false, width = '275px' } = {}) {
   const grossSubtotal = Number(doc.subtotal || 0);
   const discountTotal = Number(doc.discountTotal || 0);
   const globalAmt = globalDiscountAmount(doc, grossSubtotal);
   const lineDiscAmt = Math.max(0, discountTotal - globalAmt);
-  const hasGlobal = globalAmt > 0 || (doc.globalDiscountType === 'percentage' && Number(doc.globalDiscountValue) > 0);
-  const hasAnyDiscount = discountTotal > 0 || hasGlobal || lineDiscAmt > 0;
   const transport = Number(doc.transportCharge || 0);
+  const tax = Number(doc.tax || 0);
   const row = (label, value, extra = '') =>
-    `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;color:#475569;font-size:10pt;border-bottom:1px solid #e2e8f0${extra}"><span>${label}</span><span style="font-weight:600;white-space:nowrap">${value}</span></div>`;
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;color:#475569;font-size:9pt;border-bottom:1px solid #e2e8f0${extra}"><span>${label}</span><span style="font-weight:600;white-space:nowrap">${value}</span></div>`;
 
   let body = row('Subtotal', fmtMoney(grossSubtotal, currency));
-  if (hasAnyDiscount) {
-    body += row('Discount type', esc(discountTypeLabel(doc)));
-    if (lineDiscAmt > 0) body += row('Line discount', `-${fmtMoney(lineDiscAmt, currency)}`, ';color:#b91c1c');
-    if (hasGlobal && globalAmt > 0) body += row('Discount amount', `-${fmtMoney(globalAmt, currency)}`, ';color:#b91c1c');
-    if (discountTotal > 0) body += row('Discount total', `-${fmtMoney(discountTotal, currency)}`, ';color:#b91c1c;font-weight:700');
+  if (discountTotal > 0) {
+    if (lineDiscAmt > 0 && globalAmt > 0) {
+      body += row('Line Discounts', `-${fmtMoney(lineDiscAmt, currency)}`, ';color:#b91c1c');
+      body += row(`Discount${doc.globalDiscountType === 'percentage' && Number(doc.globalDiscountValue) > 0 ? ` (${doc.globalDiscountValue}%)` : ''}`, `-${fmtMoney(globalAmt, currency)}`, ';color:#b91c1c');
+    } else {
+      const pctSuffix = doc.globalDiscountType === 'percentage' && Number(doc.globalDiscountValue) > 0 ? ` (${doc.globalDiscountValue}%)` : '';
+      body += row(`Discount${pctSuffix}`, `-${fmtMoney(discountTotal, currency)}`, ';color:#b91c1c');
+    }
   }
-  if (showTransport && transport > 0) body += row('Transport charges', fmtMoney(transport, currency));
-  if (Number(doc.tax) > 0) body += row('Tax amount', fmtMoney(doc.tax, currency));
-  body += `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0 4px;margin-top:8px;border-top:2px solid #0ea5e9;font-size:12pt;font-weight:800;color:#0f172a"><span>Grand total</span><span>${fmtMoney(doc.total, currency)}</span></div>`;
+  if (showTransport && transport > 0) body += row('Transport Charges', fmtMoney(transport, currency));
+  if (tax > 0) body += row(`Tax${Number(doc.taxRate) > 0 ? ` (${doc.taxRate}%)` : ''}`, fmtMoney(tax, currency));
+  body += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0 4px;margin-top:6px;border-top:2px solid #0284c7;font-size:10.5pt;font-weight:800;color:#0f172a"><span>Grand Total</span><span style="white-space:nowrap">${fmtMoney(doc.total, currency)}</span></div>`;
   if (showAdvance && Number(doc.advanceAmount) > 0) body += row('Advance', fmtMoney(doc.advanceAmount, currency));
   if (showPaidBalance) {
     const computedPaid = Array.isArray(doc.payments) && doc.payments.length > 0
       ? doc.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
       : Number(doc.totalPaid || 0);
     const computedBalance = Math.max(0, Number(doc.total || 0) - computedPaid);
-    body += row('Total paid', fmtMoney(computedPaid, currency), ';color:#15803d;font-weight:600');
-    body += `<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0 2px;margin-top:4px;border-top:1px dashed #cbd5e1;font-size:11pt;font-weight:800;color:${computedBalance > 0 ? '#b91c1c' : '#15803d'}"><span>Balance due</span><span>${computedBalance > 0 ? fmtMoney(computedBalance, currency) : `${fmtMoney(0, currency)} (PAID)`}</span></div>`;
+    body += row('Total Paid', fmtMoney(computedPaid, currency), ';color:#15803d;font-weight:600');
+    body += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 8px;margin-top:6px;border-radius:6px;background:${computedBalance > 0 ? '#fef2f2' : '#f0fdf4'};border:1px solid ${computedBalance > 0 ? '#fecaca' : '#bbf7d0'};font-size:10pt;font-weight:800;color:${computedBalance > 0 ? '#b91c1c' : '#15803d'}"><span>Balance Due</span><span style="white-space:nowrap">${computedBalance > 0 ? fmtMoney(computedBalance, currency) : `${fmtMoney(0, currency)} (PAID)`}</span></div>`;
   }
 
-  return `<div style="width:300px;margin-left:auto;margin-bottom:20px;page-break-inside:avoid;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#f8fafc">
-    <div style="padding:10px 14px;background:#0f172a;color:#fff;font-size:8.5pt;font-weight:700;text-transform:uppercase;letter-spacing:0.08em">Totals summary</div>
-    <div style="padding:12px 14px">${body}</div>
+  return `<div class="doc-pdf-block" style="width:${width};margin-left:auto;page-break-inside:avoid;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;flex-shrink:0">
+    <div style="padding:8px 12px;background:#0f172a;color:#fff;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:0.08em">Totals Summary</div>
+    <div style="padding:10px 12px">${body}</div>
   </div>`;
 }
 
@@ -206,29 +208,31 @@ function termsBlockHtml(doc) {
 }
 
 function itemsTableHtml(items, currency) {
-  const thStyle = 'border:1px solid #e2e8f0;padding:8px 10px;font-size:8.5pt;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700';
-  const tdStyle = 'border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top';
+  const thStyle = 'background:#0f172a;color:#ffffff;padding:8px 10px;font-size:7.8pt;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;border:none;white-space:nowrap';
+  const tdStyle = 'border-bottom:1px solid #e2e8f0;padding:7px 10px;vertical-align:middle;font-size:9pt';
   const rows = (items || [])
     .map(
-      (item) => `
-    <tr>
-      <td style="${tdStyle}">${esc(item.description)}</td>
-      <td style="${tdStyle};text-align:center">${item.quantity || 1}</td>
-      <td style="${tdStyle};text-align:right">${fmtMoney(item.unitPrice, currency)}</td>
-      <td style="${tdStyle};text-align:right">${item.discount > 0 ? `${item.discount}%` : '—'}</td>
-      <td style="${tdStyle};text-align:right;font-weight:600">${fmtMoney(item.total, currency)}</td>
+      (item, i) => `
+    <tr style="background:${i % 2 === 1 ? '#fafbfc' : '#ffffff'}">
+      <td style="${tdStyle};text-align:center;color:#94a3b8;font-weight:600;width:32px">${i + 1}</td>
+      <td style="${tdStyle};color:#0f172a;font-weight:500">${esc(item.description)}</td>
+      <td style="${tdStyle};text-align:center;color:#334155;white-space:nowrap">${item.quantity || 1}</td>
+      <td style="${tdStyle};text-align:right;color:#334155;white-space:nowrap">${fmtMoney(item.unitPrice, currency)}</td>
+      <td style="${tdStyle};text-align:right;color:${item.discount > 0 ? '#b91c1c' : '#94a3b8'};white-space:nowrap">${item.discount > 0 ? `${item.discount}%` : '—'}</td>
+      <td style="${tdStyle};text-align:right;font-weight:700;color:#0f172a;white-space:nowrap">${fmtMoney(item.total, currency)}</td>
     </tr>`,
     )
     .join('');
   return `
-    <table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:10pt">
+    <table style="width:100%;border-collapse:collapse;margin:0 0 16px;font-size:9pt;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
       <thead>
-        <tr style="background:#f1f5f9">
-          <th style="${thStyle};text-align:left">Description</th>
-          <th style="${thStyle};text-align:center">Qty</th>
-          <th style="${thStyle};text-align:right">Unit price</th>
-          <th style="${thStyle};text-align:right">Disc.</th>
-          <th style="${thStyle};text-align:right">Total</th>
+        <tr>
+          <th style="${thStyle};text-align:center;width:32px">#</th>
+          <th style="${thStyle};text-align:left">Item Description</th>
+          <th style="${thStyle};text-align:center;width:46px">Qty</th>
+          <th style="${thStyle};text-align:right;width:118px">Unit Price</th>
+          <th style="${thStyle};text-align:right;width:54px">Disc.</th>
+          <th style="${thStyle};text-align:right;width:124px">Total</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -354,9 +358,19 @@ async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature =
     inv.paymentMethod === 'custom'
       ? inv.paymentMethodCustom || 'Custom'
       : PAYMENT_LABELS[inv.paymentMethod] || inv.paymentMethod || '';
-  const bankAccountLabel = bankLabel || (inv.bankAccount
+  const resolvedBankLabel = bankLabel || (inv.bankAccount
     ? `${inv.bankAccount.bankName || ''} · ${inv.bankAccount.accountNumber || ''}`.trim()
     : '');
+
+  const statusStyles = {
+    paid: { bg: '#dcfce7', text: '#166534' },
+    partial: { bg: '#dbeafe', text: '#1e40af' },
+    unpaid: { bg: '#fef9c3', text: '#854d0e' },
+    overdue: { bg: '#fee2e2', text: '#991b1b' },
+    cancelled: { bg: '#f1f5f9', text: '#475569' },
+    draft: { bg: '#f1f5f9', text: '#475569' },
+  };
+  const sBadge = statusStyles[inv.status] || statusStyles.draft;
 
   const roleProfile = settings.signatures?.[inv.directorRole] || null;
   const signatoryName = inv.signatures?.authorizer?.name || settings.authorizedSignatoryName || inv.directorName || roleProfile?.label || settings.quotationDirectorName || '';
@@ -366,92 +380,122 @@ async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature =
   const shouldIncludeSignature = Boolean(includeSignature);
 
   const signaturesHtml = (shouldIncludeSignature && (signatoryName || signatureUrl || sealUrl))
-    ? `<div style="display:flex;justify-content:flex-end;margin-top:32px;page-break-inside:avoid">
-        <div style="min-width:240px;max-width:320px;text-align:center">
-          ${signatureUrl ? `<div style="height:65px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:6px"><img src="${localFileToDataUri(signatureUrl).replace(/"/g, '')}" alt="Signature" style="max-height:60px;max-width:220px;object-fit:contain"/></div>` : '<div style="height:45px"></div>'}
-          <div style="border-top:1.5px solid #0f172a;padding-top:6px;margin-bottom:6px">
-            <p style="margin:0;font-weight:700;font-size:10.5pt;color:#0f172a;letter-spacing:0.02em;text-transform:uppercase">${esc(signatoryName || 'Authorized Signatory')}</p>
-            <p style="margin:3px 0 0;font-size:8.5pt;color:#64748b;font-weight:500">${esc(signatoryTitle || 'Authorized Signatory')}</p>
+    ? `<div class="doc-pdf-block" style="display:flex;justify-content:flex-end;margin-top:20px;page-break-inside:avoid">
+        <div style="min-width:220px;max-width:300px;text-align:center">
+          ${signatureUrl ? `<div style="height:56px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:5px"><img src="${localFileToDataUri(signatureUrl).replace(/"/g, '')}" alt="Signature" style="max-height:54px;max-width:200px;object-fit:contain"/></div>` : '<div style="height:36px"></div>'}
+          <div style="border-top:1.5px solid #0f172a;padding-top:5px;margin-bottom:4px">
+            <p style="margin:0;font-weight:700;font-size:9.5pt;color:#0f172a;letter-spacing:0.02em;text-transform:uppercase">${esc(signatoryName || 'Authorized Signatory')}</p>
+            <p style="margin:2px 0 0;font-size:8pt;color:#64748b;font-weight:500">${esc(signatoryTitle || 'Authorized Signatory')}</p>
           </div>
-          ${sealUrl ? `<div style="margin-top:6px"><img src="${localFileToDataUri(sealUrl).replace(/"/g, '')}" alt="Seal" style="max-height:75px;object-fit:contain;display:inline-block"/></div>` : ''}
+          ${sealUrl ? `<div style="margin-top:4px"><img src="${localFileToDataUri(sealUrl).replace(/"/g, '')}" alt="Seal" style="max-height:64px;object-fit:contain;display:inline-block"/></div>` : ''}
         </div>
       </div>`
     : '';
 
+  const paymentsHtml = Array.isArray(inv.payments) && inv.payments.length > 0 ? `
+    <div class="doc-pdf-block" style="page-break-inside:avoid;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#ffffff">
+      <div style="padding:8px 12px;background:#f1f5f9;border-bottom:1px solid #e2e8f0">
+        <p style="margin:0;font-size:8pt;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.06em">Payment &amp; Advance History</p>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
+        <thead>
+          <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0">
+            <th style="padding:5px 8px;text-align:left;color:#64748b;font-size:7.5pt;text-transform:uppercase">Date</th>
+            <th style="padding:5px 8px;text-align:left;color:#64748b;font-size:7.5pt;text-transform:uppercase">Type / Method</th>
+            <th style="padding:5px 8px;text-align:right;color:#64748b;font-size:7.5pt;text-transform:uppercase">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${inv.payments.map((p) => `
+            <tr style="border-bottom:1px solid #f1f5f9">
+              <td style="padding:5px 8px;color:#334155;white-space:nowrap">${p.date ? new Date(p.date).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
+              <td style="padding:5px 8px;color:#334155">${p.isAdvance ? 'Advance' : 'Payment'} · <span style="text-transform:capitalize">${esc((p.method || 'cash').replace(/_/g, ' '))}</span>${p.reference ? `<div style="font-size:7.5pt;color:#64748b">Ref: ${esc(p.reference)}</div>` : ''}</td>
+              <td style="padding:5px 8px;text-align:right;font-weight:700;color:#15803d;white-space:nowrap">${fmtMoney(p.amount, currency)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  ` : '';
+
+  const notesHtml = inv.notes ? `
+    <div class="doc-pdf-block" style="padding:10px 12px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;page-break-inside:avoid">
+      <p style="margin:0 0 4px;font-size:7.8pt;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.06em">Notes / Instructions</p>
+      <p style="margin:0;white-space:pre-wrap;color:#334155;font-size:8.5pt;line-height:1.45">${esc(inv.notes)}</p>
+    </div>
+  ` : '';
+
+  const leftColContent = [paymentsHtml, notesHtml].filter(Boolean).join('<div style="height:10px"></div>');
+
   const body = `
     ${buildLetterhead(settings)}
-    <div style="font-family:'Segoe UI',system-ui,sans-serif;color:#0f172a;font-size:10.5pt;line-height:1.55;padding:24px 28px;border:1px solid #cbd5e1;border-radius:4px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;page-break-inside:avoid">
+    <div style="font-family:'Segoe UI',system-ui,sans-serif;color:#0f172a;font-size:9.5pt;line-height:1.45">
+      <div class="doc-pdf-block" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #e2e8f0;page-break-inside:avoid">
         <div>
-          <h2 style="margin:0 0 4px;font-size:20pt;font-weight:800;letter-spacing:0.06em">INVOICE</h2>
-          ${inv.invoiceNo ? `<p style="margin:2px 0 0;font-size:10pt;font-weight:600;color:#0ea5e9">${esc(inv.invoiceNo)}</p>` : ''}
-          ${inv.project?.title ? `<p style="margin:4px 0 0;color:#475569;font-weight:500">${esc(inv.project.title)}</p>` : ''}
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 style="margin:0;font-size:20pt;font-weight:900;letter-spacing:0.04em;color:#032d60;text-transform:uppercase">TAX INVOICE</h2>
+            ${inv.invoiceNo ? `<span style="background:#e0f2fe;color:#0284c7;font-weight:700;font-size:9pt;padding:2px 8px;border-radius:5px;letter-spacing:0.03em">${esc(inv.invoiceNo)}</span>` : ''}
+            ${inv.status ? `<span style="background:${sBadge.bg};color:${sBadge.text};font-weight:700;font-size:8pt;padding:2px 8px;border-radius:5px;text-transform:uppercase;letter-spacing:0.04em">${esc(inv.status)}</span>` : ''}
+          </div>
+          ${inv.project?.title ? `<p style="margin:4px 0 0;color:#334155;font-weight:600;font-size:9.5pt">Project: ${esc(inv.project.title)}</p>` : ''}
         </div>
-        <div style="text-align:right;font-size:10pt;color:#475569">
-          ${inv.invoiceDate ? `<p style="margin:0 0 8px"><span style="color:#94a3b8;text-transform:uppercase;font-size:8.5pt;font-weight:700;display:block">Invoice date</span>${new Date(inv.invoiceDate).toLocaleDateString('en-LK', { year: 'numeric', month: 'long', day: 'numeric' })}</p>` : ''}
-          ${inv.dueDate ? `<p style="margin:0"><span style="color:#94a3b8;text-transform:uppercase;font-size:8.5pt;font-weight:700;display:block">Due date</span>${new Date(inv.dueDate).toLocaleDateString('en-LK', { year: 'numeric', month: 'long', day: 'numeric' })}</p>` : ''}
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;page-break-inside:avoid">
-        <div style="padding:14px 16px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
-          <p style="margin:0 0 6px;font-size:8.5pt;font-weight:700;color:#94a3b8;text-transform:uppercase">Billed to</p>
-          <p style="margin:0;font-weight:700;font-size:10.5pt">${esc(inv.client?.name || 'Client')}</p>
-          ${inv.client?.email ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b">${esc(inv.client.email)}</p>` : ''}
-          ${inv.client?.phone ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b">${esc(inv.client.phone)}</p>` : ''}
-        </div>
-        <div style="padding:14px 16px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;text-align:right">
-          <p style="margin:0 0 6px;font-size:8.5pt;font-weight:700;color:#94a3b8;text-transform:uppercase">Invoice details</p>
-          ${inv.serviceType ? `<p style="margin:0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Service:</span> ${esc(inv.serviceType)}</p>` : ''}
-          ${payLabel ? `<p style="margin:6px 0 0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Payment:</span> ${esc(payLabel)}</p>` : ''}
-          ${bankLabel ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Bank:</span> ${esc(bankLabel)}</p>` : ''}
-          ${(inv.bankBranch || inv.bankAccount?.branchName) ? `<p style="margin:3px 0 0;font-size:9.5pt;color:#64748b"><span style="color:#94a3b8">Bank branch:</span> ${esc(inv.bankBranch || inv.bankAccount?.branchName)}</p>` : ''}
-          <p style="margin:6px 0 0;font-size:9.5pt;color:#64748b;text-transform:capitalize"><span style="color:#94a3b8">Status:</span> ${esc(inv.status || '—')}</p>
+        <div style="text-align:right;display:flex;gap:18px;align-items:flex-start">
+          <div>
+            <span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em">Invoice Date</span>
+            <span style="color:#0f172a;font-weight:600;font-size:9pt">${inv.invoiceDate ? new Date(inv.invoiceDate).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</span>
+          </div>
+          ${inv.dueDate ? `
+          <div>
+            <span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em">Due Date</span>
+            <span style="color:#b91c1c;font-weight:700;font-size:9pt">${new Date(inv.dueDate).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+          </div>` : ''}
         </div>
       </div>
+
+      <div class="doc-pdf-block" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;page-break-inside:avoid">
+        <div style="padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0">
+          <p style="margin:0 0 4px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Billed To</p>
+          <p style="margin:0;font-weight:700;font-size:10pt;color:#0f172a">${esc(inv.client?.name || 'Valued Client')}</p>
+          ${inv.client?.email ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b">${esc(inv.client.email)}</p>` : ''}
+          ${inv.client?.phone ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b">${esc(inv.client.phone)}</p>` : ''}
+        </div>
+        <div style="padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;text-align:right">
+          <p style="margin:0 0 4px;font-size:7.5pt;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.06em">Payment &amp; Account Details</p>
+          ${payLabel ? `<p style="margin:0;font-size:8.5pt;color:#334155"><span style="color:#94a3b8">Method:</span> ${esc(payLabel)}</p>` : ''}
+          ${resolvedBankLabel ? `<p style="margin:2px 0 0;font-size:8.5pt;font-weight:600;color:#0f172a"><span style="color:#94a3b8;font-weight:500">Bank:</span> ${esc(resolvedBankLabel)}</p>` : ''}
+          ${(inv.bankBranch || inv.bankAccount?.branchName) ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b"><span style="color:#94a3b8">Branch:</span> ${esc(inv.bankBranch || inv.bankAccount?.branchName)}</p>` : ''}
+          ${inv.serviceType ? `<p style="margin:2px 0 0;font-size:8.5pt;color:#64748b"><span style="color:#94a3b8">Service:</span> ${esc(inv.serviceType)}</p>` : ''}
+        </div>
+      </div>
+
       ${itemsTableHtml(inv.items, currency)}
-      ${documentTotalsHtml(inv, currency, { showTransport: true, showPaidBalance: true })}
-      ${Array.isArray(inv.payments) && inv.payments.length > 0 ? `
-        <div style="margin-bottom:18px;page-break-inside:avoid">
-          <p style="margin:0 0 8px;font-size:8.5pt;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.06em">Payment &amp; Advance Breakdown</p>
-          <table style="width:100%;border-collapse:collapse;font-size:9pt">
-            <thead>
-              <tr style="background:#f1f5f9">
-                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Date</th>
-                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Type</th>
-                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Method</th>
-                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:left;color:#475569;font-size:8pt;text-transform:uppercase">Reference</th>
-                <th style="border:1px solid #e2e8f0;padding:6px 10px;text-align:right;color:#475569;font-size:8pt;text-transform:uppercase">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${inv.payments.map((p) => `
-                <tr>
-                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#334155">${p.date ? new Date(p.date).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
-                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#334155">${p.isAdvance ? 'Advance' : 'Payment'}</td>
-                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#334155;text-transform:capitalize">${esc((p.method || 'cash').replace(/_/g, ' '))}</td>
-                  <td style="border:1px solid #e2e8f0;padding:6px 10px;color:#64748b">${esc(p.reference || '—')}</td>
-                  <td style="border:1px solid #e2e8f0;padding:6px 10px;text-align:right;font-weight:600;color:#15803d">${fmtMoney(p.amount, currency)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px">
+        <div style="flex:1;min-width:0">
+          ${leftColContent}
         </div>
-      ` : ''}
-      ${inv.notes ? `<div style="margin-bottom:16px;border-top:2px solid #e2e8f0;padding-top:12px;page-break-inside:avoid"><p style="margin:0 0 8px;font-size:8.5pt;font-weight:700;color:#94a3b8;text-transform:uppercase">Notes</p><p style="margin:0;white-space:pre-wrap;color:#475569;font-size:9pt;line-height:1.65">${esc(inv.notes)}</p></div>` : ''}
-      ${termsBlockHtml(inv)}
+        ${documentTotalsHtml(inv, currency, { showTransport: true, showPaidBalance: true, width: '268px' })}
+      </div>
+
       ${signaturesHtml}
+      ${termsBlockHtml(inv)}
+
+      <div class="doc-pdf-block" style="margin-top:16px;text-align:center;border-top:1px solid #e2e8f0;padding-top:10px;page-break-inside:avoid">
+        <p style="margin:0;color:#64748b;font-size:8pt;font-style:italic">Thank you for choosing ${esc(settings.siteName || 'Zora Solutions')}. Next Level Tech.</p>
+        <p style="margin:3px 0 0;color:#94a3b8;font-size:7.2pt">This is a computer-generated tax invoice. For queries, contact ${esc(settings.contactPhone || '0777498608')} or ${esc(settings.adminEmail || settings.contactEmail || 'zorasolutions.official@gmail.com')}.</p>
+      </div>
     </div>`;
 
   const pageCss = `
     <style>
-      @page { margin: 14mm; }
+      @page { margin: 10mm; }
       * { box-sizing: border-box; }
-      body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; font-size: 10.5pt; line-height: 1.55; }
+      body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; font-size: 9.5pt; line-height: 1.45; }
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; }
       thead { display: table-header-group; }
     </style>`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"/>${pageCss}</head><body style="margin:0;background:#fff"><div style="padding:14mm">${body}</div></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/>${pageCss}</head><body style="margin:0;background:#fff"><div style="padding:10mm 12mm">${body}</div></body></html>`;
 }
 
 function bankLabelFromAccount(bank) {
