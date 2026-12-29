@@ -51,10 +51,11 @@ export default function DocumentTotalsSection({
         justifyContent: 'space-between',
         alignItems: 'center',
         gap: '12px',
-        padding: '5px 0',
+        padding: '6px 0',
         color,
         fontWeight: bold ? 700 : 500,
         fontSize: bold ? '10pt' : '9pt',
+        lineHeight: 1.25,
         borderBottom: bold ? 'none' : `1px solid ${CLR.border}`,
       }}
     >
@@ -79,10 +80,11 @@ export default function DocumentTotalsSection({
     >
       <div
         style={{
-          padding: '8px 12px',
+          padding: '8px 14px',
           background: CLR.dark,
           color: '#fff',
           fontSize: '8pt',
+          lineHeight: 1.25,
           fontWeight: 700,
           textTransform: 'uppercase',
           letterSpacing: '0.08em',
@@ -90,7 +92,7 @@ export default function DocumentTotalsSection({
       >
         Totals Summary
       </div>
-      <div style={{ padding: '10px 12px' }}>
+      <div style={{ padding: '8px 14px 10px' }}>
         {row('Subtotal', formatMoney(grossSubtotal, currency))}
 
         {discountTotal > 0 && (
@@ -115,9 +117,10 @@ export default function DocumentTotalsSection({
             alignItems: 'center',
             gap: '12px',
             padding: '8px 0 4px',
-            marginTop: '6px',
+            marginTop: '4px',
             borderTop: `2px solid ${CLR.accent}`,
             fontSize: '10.5pt',
+            lineHeight: 1.25,
             fontWeight: 800,
             color: CLR.dark,
           }}
@@ -128,8 +131,6 @@ export default function DocumentTotalsSection({
 
         {showAdvance && Number(doc.advanceAmount) > 0 && row('Advance', formatMoney(doc.advanceAmount, currency))}
 
-        {showPaidBalance && row('Total Paid', formatMoney(computedPaid, currency), { color: '#15803d' })}
-
         {showPaidBalance && (
           <div
             style={{
@@ -137,21 +138,39 @@ export default function DocumentTotalsSection({
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '12px',
-              padding: '7px 8px',
-              marginTop: '6px',
-              borderRadius: '6px',
-              background: computedBalance > 0 ? '#fef2f2' : '#f0fdf4',
-              border: `1px solid ${computedBalance > 0 ? '#fecaca' : '#bbf7d0'}`,
-              fontSize: '10pt',
-              fontWeight: 800,
-              color: computedBalance > 0 ? '#b91c1c' : '#15803d',
+              padding: '6px 0 2px',
+              color: '#15803d',
+              fontSize: '9pt',
+              lineHeight: 1.25,
+              fontWeight: 600,
             }}
           >
-            <span>Balance Due</span>
-            <span style={{ whiteSpace: 'nowrap' }}>{computedBalance > 0 ? formatMoney(computedBalance, currency) : `${formatMoney(0, currency)} (PAID)`}</span>
+            <span>Total Paid</span>
+            <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(computedPaid, currency)}</span>
           </div>
         )}
       </div>
+
+      {showPaidBalance && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '9px 14px',
+            background: computedBalance > 0 ? '#fef2f2' : '#f0fdf4',
+            borderTop: `1px solid ${computedBalance > 0 ? '#fecaca' : '#bbf7d0'}`,
+            fontSize: '10pt',
+            lineHeight: 1.25,
+            fontWeight: 800,
+            color: computedBalance > 0 ? '#b91c1c' : '#15803d',
+          }}
+        >
+          <span>Balance Due</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{computedBalance > 0 ? formatMoney(computedBalance, currency) : `${formatMoney(0, currency)} (PAID)`}</span>
+        </div>
+      )}
     </div>
   )
 }

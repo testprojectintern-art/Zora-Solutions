@@ -3,7 +3,7 @@ import { buildDocumentLetterheadHtml, authorizedSignatureBlockHtml } from '../..
 import { termsLinesFromDoc } from '../../lib/documentTerms'
 import DocumentTotalsSection from './DocumentTotalsSection'
 
-const FONT = "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif"
+const FONT = "Arial, 'Helvetica Neue', Helvetica, sans-serif"
 const CLR = {
   dark: '#0f172a',
   navy: '#032d60',
@@ -120,18 +120,20 @@ export default function InvoicePrintBody({
         pageBreakInside: 'avoid'
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h2 style={{ margin: 0, fontSize: '22pt', fontWeight: 900, letterSpacing: '0.04em', color: CLR.navy, textTransform: 'uppercase' }}>
-              TAX INVOICE
-            </h2>
+          <h2 style={{ margin: 0, fontSize: '21pt', lineHeight: 1.1, fontWeight: 900, letterSpacing: '0.04em', color: CLR.navy, textTransform: 'uppercase' }}>
+            TAX INVOICE
+          </h2>
+          <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {inv.invoiceNo && (
               <span style={{
+                display: 'inline-block',
                 background: CLR.accentLight,
                 color: CLR.accent,
                 fontWeight: 700,
-                fontSize: '9.5pt',
-                padding: '3px 9px',
-                borderRadius: '6px',
+                fontSize: '8.5pt',
+                lineHeight: 1.2,
+                padding: '4px 9px',
+                borderRadius: '5px',
                 letterSpacing: '0.03em'
               }}>
                 {inv.invoiceNo}
@@ -139,12 +141,14 @@ export default function InvoicePrintBody({
             )}
             {inv.status && (
               <span style={{
+                display: 'inline-block',
                 background: statusBadge.bg,
                 color: statusBadge.text,
                 fontWeight: 700,
-                fontSize: '8.5pt',
-                padding: '3px 8px',
-                borderRadius: '6px',
+                fontSize: '8pt',
+                lineHeight: 1.2,
+                padding: '4px 9px',
+                borderRadius: '5px',
                 textTransform: 'uppercase',
                 letterSpacing: '0.04em'
               }}>
@@ -153,7 +157,7 @@ export default function InvoicePrintBody({
             )}
           </div>
           {inv.project?.title && (
-            <p style={{ margin: '6px 0 0', color: CLR.mid, fontWeight: 600, fontSize: '11pt', maxWidth: '480px', lineHeight: 1.4 }}>
+            <p style={{ margin: '6px 0 0', color: CLR.mid, fontWeight: 600, fontSize: '10pt', maxWidth: '480px', lineHeight: 1.4 }}>
               Project: {inv.project.title}
             </p>
           )}

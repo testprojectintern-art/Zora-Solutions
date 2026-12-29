@@ -158,7 +158,7 @@ function documentTotalsHtml(doc, currency, { showTransport = false, showAdvance 
   const transport = Number(doc.transportCharge || 0);
   const tax = Number(doc.tax || 0);
   const row = (label, value, extra = '') =>
-    `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;color:#475569;font-size:9pt;border-bottom:1px solid #e2e8f0${extra}"><span>${label}</span><span style="font-weight:600;white-space:nowrap">${value}</span></div>`;
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;color:#475569;font-size:9pt;line-height:1.25;border-bottom:1px solid #e2e8f0${extra}"><span>${label}</span><span style="font-weight:600;white-space:nowrap">${value}</span></div>`;
 
   let body = row('Subtotal', fmtMoney(grossSubtotal, currency));
   if (discountTotal > 0) {
@@ -172,20 +172,23 @@ function documentTotalsHtml(doc, currency, { showTransport = false, showAdvance 
   }
   if (showTransport && transport > 0) body += row('Transport Charges', fmtMoney(transport, currency));
   if (tax > 0) body += row(`Tax${Number(doc.taxRate) > 0 ? ` (${doc.taxRate}%)` : ''}`, fmtMoney(tax, currency));
-  body += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0 4px;margin-top:6px;border-top:2px solid #0284c7;font-size:10.5pt;font-weight:800;color:#0f172a"><span>Grand Total</span><span style="white-space:nowrap">${fmtMoney(doc.total, currency)}</span></div>`;
+  body += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0 4px;margin-top:4px;border-top:2px solid #0284c7;font-size:10.5pt;line-height:1.25;font-weight:800;color:#0f172a"><span>Grand Total</span><span style="white-space:nowrap">${fmtMoney(doc.total, currency)}</span></div>`;
   if (showAdvance && Number(doc.advanceAmount) > 0) body += row('Advance', fmtMoney(doc.advanceAmount, currency));
+
+  let footerStrip = '';
   if (showPaidBalance) {
     const computedPaid = Array.isArray(doc.payments) && doc.payments.length > 0
       ? doc.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
       : Number(doc.totalPaid || 0);
     const computedBalance = Math.max(0, Number(doc.total || 0) - computedPaid);
-    body += row('Total Paid', fmtMoney(computedPaid, currency), ';color:#15803d;font-weight:600');
-    body += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 8px;margin-top:6px;border-radius:6px;background:${computedBalance > 0 ? '#fef2f2' : '#f0fdf4'};border:1px solid ${computedBalance > 0 ? '#fecaca' : '#bbf7d0'};font-size:10pt;font-weight:800;color:${computedBalance > 0 ? '#b91c1c' : '#15803d'}"><span>Balance Due</span><span style="white-space:nowrap">${computedBalance > 0 ? fmtMoney(computedBalance, currency) : `${fmtMoney(0, currency)} (PAID)`}</span></div>`;
+    body += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 2px;color:#15803d;font-size:9pt;line-height:1.25;font-weight:600"><span>Total Paid</span><span style="white-space:nowrap">${fmtMoney(computedPaid, currency)}</span></div>`;
+    footerStrip = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 14px;background:${computedBalance > 0 ? '#fef2f2' : '#f0fdf4'};border-top:1px solid ${computedBalance > 0 ? '#fecaca' : '#bbf7d0'};font-size:10pt;line-height:1.25;font-weight:800;color:${computedBalance > 0 ? '#b91c1c' : '#15803d'}"><span>Balance Due</span><span style="white-space:nowrap">${computedBalance > 0 ? fmtMoney(computedBalance, currency) : `${fmtMoney(0, currency)} (PAID)`}</span></div>`;
   }
 
   return `<div class="doc-pdf-block" style="width:${width};margin-left:auto;page-break-inside:avoid;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;flex-shrink:0">
-    <div style="padding:8px 12px;background:#0f172a;color:#fff;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:0.08em">Totals Summary</div>
-    <div style="padding:10px 12px">${body}</div>
+    <div style="padding:8px 14px;background:#0f172a;color:#fff;font-size:8pt;line-height:1.25;font-weight:700;text-transform:uppercase;letter-spacing:0.08em">Totals Summary</div>
+    <div style="padding:8px 14px 10px">${body}</div>
+    ${footerStrip}
   </div>`;
 }
 
@@ -208,13 +211,13 @@ function termsBlockHtml(doc) {
 }
 
 function itemsTableHtml(items, currency) {
-  const thStyle = 'background:#0f172a;color:#ffffff;padding:8px 10px;font-size:7.8pt;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;border:none;white-space:nowrap';
-  const tdStyle = 'border-bottom:1px solid #e2e8f0;padding:7px 10px;vertical-align:middle;font-size:9pt';
+  const thStyle = 'background:#0f172a;color:#ffffff;padding:9px 10px;font-size:7.8pt;line-height:1.2;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;border:none;white-space:nowrap;vertical-align:middle';
+  const tdStyle = 'border-bottom:1px solid #e2e8f0;padding:8px 10px;vertical-align:middle;font-size:9pt;line-height:1.35';
   const rows = (items || [])
     .map(
       (item, i) => `
     <tr style="background:${i % 2 === 1 ? '#fafbfc' : '#ffffff'}">
-      <td style="${tdStyle};text-align:center;color:#94a3b8;font-weight:600;width:32px">${i + 1}</td>
+      <td style="${tdStyle};text-align:center;color:#94a3b8;font-weight:600;width:34px">${i + 1}</td>
       <td style="${tdStyle};color:#0f172a;font-weight:500">${esc(item.description)}</td>
       <td style="${tdStyle};text-align:center;color:#334155;white-space:nowrap">${item.quantity || 1}</td>
       <td style="${tdStyle};text-align:right;color:#334155;white-space:nowrap">${fmtMoney(item.unitPrice, currency)}</td>
@@ -224,15 +227,15 @@ function itemsTableHtml(items, currency) {
     )
     .join('');
   return `
-    <table style="width:100%;border-collapse:collapse;margin:0 0 16px;font-size:9pt;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+    <table style="width:100%;border-collapse:collapse;margin:0 0 16px;font-size:9pt">
       <thead>
         <tr>
-          <th style="${thStyle};text-align:center;width:32px">#</th>
+          <th style="${thStyle};text-align:center;width:34px;border-top-left-radius:6px">#</th>
           <th style="${thStyle};text-align:left">Item Description</th>
           <th style="${thStyle};text-align:center;width:46px">Qty</th>
           <th style="${thStyle};text-align:right;width:118px">Unit Price</th>
           <th style="${thStyle};text-align:right;width:54px">Disc.</th>
-          <th style="${thStyle};text-align:right;width:124px">Total</th>
+          <th style="${thStyle};text-align:right;width:124px;border-top-right-radius:6px">Total</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -429,24 +432,24 @@ async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature =
 
   const body = `
     ${buildLetterhead(settings)}
-    <div style="font-family:'Segoe UI',system-ui,sans-serif;color:#0f172a;font-size:9.5pt;line-height:1.45">
-      <div class="doc-pdf-block" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #e2e8f0;page-break-inside:avoid">
+    <div style="font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;color:#0f172a;font-size:9.5pt;line-height:1.4">
+      <div class="doc-pdf-block" style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #e2e8f0;page-break-inside:avoid">
         <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <h2 style="margin:0;font-size:20pt;font-weight:900;letter-spacing:0.04em;color:#032d60;text-transform:uppercase">TAX INVOICE</h2>
-            ${inv.invoiceNo ? `<span style="background:#e0f2fe;color:#0284c7;font-weight:700;font-size:9pt;padding:2px 8px;border-radius:5px;letter-spacing:0.03em">${esc(inv.invoiceNo)}</span>` : ''}
-            ${inv.status ? `<span style="background:${sBadge.bg};color:${sBadge.text};font-weight:700;font-size:8pt;padding:2px 8px;border-radius:5px;text-transform:uppercase;letter-spacing:0.04em">${esc(inv.status)}</span>` : ''}
+          <h2 style="margin:0;font-size:21pt;line-height:1.1;font-weight:900;letter-spacing:0.04em;color:#032d60;text-transform:uppercase">TAX INVOICE</h2>
+          <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${inv.invoiceNo ? `<span style="display:inline-block;background:#e0f2fe;color:#0284c7;font-weight:700;font-size:8.5pt;line-height:1.2;padding:4px 9px;border-radius:5px;letter-spacing:0.03em">${esc(inv.invoiceNo)}</span>` : ''}
+            ${inv.status ? `<span style="display:inline-block;background:${sBadge.bg};color:${sBadge.text};font-weight:700;font-size:8pt;line-height:1.2;padding:4px 9px;border-radius:5px;text-transform:uppercase;letter-spacing:0.04em">${esc(inv.status)}</span>` : ''}
           </div>
-          ${inv.project?.title ? `<p style="margin:4px 0 0;color:#334155;font-weight:600;font-size:9.5pt">Project: ${esc(inv.project.title)}</p>` : ''}
+          ${inv.project?.title ? `<p style="margin:6px 0 0;color:#334155;font-weight:600;font-size:9.5pt">Project: ${esc(inv.project.title)}</p>` : ''}
         </div>
-        <div style="text-align:right;display:flex;gap:18px;align-items:flex-start">
+        <div style="text-align:right;display:flex;gap:20px;align-items:flex-end">
           <div>
-            <span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em">Invoice Date</span>
+            <span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em;margin-bottom:2px">Invoice Date</span>
             <span style="color:#0f172a;font-weight:600;font-size:9pt">${inv.invoiceDate ? new Date(inv.invoiceDate).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</span>
           </div>
           ${inv.dueDate ? `
           <div>
-            <span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em">Due Date</span>
+            <span style="color:#94a3b8;text-transform:uppercase;font-size:7.5pt;font-weight:700;display:block;letter-spacing:0.05em;margin-bottom:2px">Due Date</span>
             <span style="color:#b91c1c;font-weight:700;font-size:9pt">${new Date(inv.dueDate).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
           </div>` : ''}
         </div>
@@ -490,7 +493,7 @@ async function buildInvoiceDocumentHtml(invoice, { bankLabel, includeSignature =
     <style>
       @page { margin: 10mm; }
       * { box-sizing: border-box; }
-      body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; font-size: 9.5pt; line-height: 1.45; }
+      body { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; color: #0f172a; font-size: 9.5pt; line-height: 1.4; }
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; }
       thead { display: table-header-group; }
